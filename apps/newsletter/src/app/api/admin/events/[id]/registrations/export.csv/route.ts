@@ -14,6 +14,8 @@ interface RegistrationRow {
     name?: string | null;
     status?: string | null;
     gender?: string | null;
+    phone?: string | null;
+    instagram_handle?: string | null;
   } | null;
 }
 
@@ -46,7 +48,7 @@ function csvField(value: string | null | undefined): string {
  * GET /api/admin/events/[id]/registrations/export.csv — full CSV export.
  *
  * No pagination: streams the entire registration set for the event.
- * Headers: email, name, status, registered_at, source.
+ * Headers: email, name, phone, instagram, status, gender, registered_at, source.
  */
 export async function GET(_request: NextRequest, ctx: RouteContext) {
   const session = await auth();
@@ -71,7 +73,9 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
 
   const { data, error } = await supabase
     .from("list_event_registrations")
-    .select("registered_at, source, subscriber:subscribers(email, name, status, gender)")
+    .select(
+      "registered_at, source, subscriber:subscribers(email, name, status, gender, phone, instagram_handle)",
+    )
     .eq("event_id", id)
     .order("registered_at", { ascending: false });
 
@@ -81,13 +85,15 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
   }
 
   const rows = (data ?? []) as unknown as RegistrationRow[];
-  const header = "email,name,status,gender,registered_at,source";
+  const header = "email,name,phone,instagram,status,gender,registered_at,source";
   const body = rows
     .map((r) => {
       const sub = r.subscriber ?? {};
       return [
         csvField(sub.email),
         csvField(sub.name),
+        csvField(sub.phone),
+        csvField(sub.instagram_handle),
         csvField(sub.status),
         csvField(sub.gender),
         csvField(r.registered_at),

@@ -1,13 +1,53 @@
 import { z } from "zod/v4";
+import { normalizePhone, normalizeInstagramHandle } from "./contact-fields";
 
 export const GENDER_VALUES = ["male", "female"] as const;
 export type Gender = (typeof GENDER_VALUES)[number];
 export const genderSchema = z.enum(GENDER_VALUES);
 
+/**
+ * Contact fields (Fase 0). Values are normalized at the schema boundary so
+ * every route persists the same shape: phone as +<countrycode><digits>,
+ * instagram as a bare lowercase handle.
+ *
+ * Phone is OPTIONAL on the newsletter form and REQUIRED when registering for
+ * an event — at the door people give a number without thinking about it,
+ * on a mailing-list form they bounce (decision D1, docs/ROADMAP.md).
+ */
+const emptyToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+export const phoneSchema = z.string().transform((value, ctx) => {
+  const normalized = normalizePhone(value);
+  if (!normalized) {
+    ctx.addIssue({ code: "custom", message: "Numero di telefono non valido" });
+    return z.NEVER;
+  }
+  return normalized;
+});
+
+export const instagramHandleSchema = z.string().transform((value, ctx) => {
+  const normalized = normalizeInstagramHandle(value);
+  if (!normalized) {
+    ctx.addIssue({ code: "custom", message: "Handle Instagram non valido" });
+    return z.NEVER;
+  }
+  return normalized;
+});
+
+/** Empty string from an untouched form input means "not provided", not "invalid". */
+export const optionalPhoneSchema = z.preprocess(emptyToUndefined, phoneSchema.optional());
+export const optionalInstagramSchema = z.preprocess(
+  emptyToUndefined,
+  instagramHandleSchema.optional(),
+);
+
 export const subscribeSchema = z.object({
   email: z.email("Inserisci un'email valida"),
   gender: genderSchema,
   name: z.string().max(100).optional(),
+  phone: optionalPhoneSchema,
+  instagram: optionalInstagramSchema,
   website: z.string().optional(), // honeypot: any value allowed, checked in route
 });
 
@@ -62,6 +102,8 @@ export const eventRegisterSchema = z
     email: z.email("Inserisci un'email valida"),
     emailConfirmation: z.email("Inserisci un'email valida"),
     gender: genderSchema.optional(), // optional: provided for atomic gender-update+register flow
+    phone: optionalPhoneSchema, // optional: only sent when the subscriber has none on file
+    instagram: optionalInstagramSchema,
     website: z.string().optional(), // honeypot
   })
   .refine((d) => d.email.toLowerCase() === d.emailConfirmation.toLowerCase(), {
@@ -79,6 +121,8 @@ export const registerAndSubscribeSchema = z.object({
   email: z.email("Inserisci un'email valida"),
   name: z.string().max(200).optional(),
   gender: genderSchema,
+  phone: phoneSchema, // required: this is an event registration
+  instagram: optionalInstagramSchema,
   consentVersion: z.literal("v1.0"),
   website: z.string().optional(), // honeypot
 });

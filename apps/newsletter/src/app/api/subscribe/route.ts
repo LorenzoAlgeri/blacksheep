@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const { name, gender } = parsed.data;
+  const { name, gender, phone, instagram } = parsed.data;
 
   // GDPR: capture consent metadata for audit trail
   const subscribedIp = ip;
@@ -76,6 +76,12 @@ export async function POST(request: NextRequest) {
     return Response.json({ success: true });
   }
 
+  // Only send the optional contact fields that were actually provided: an
+  // upsert with `phone: undefined` would wipe a number collected at an event.
+  const contactFields: Record<string, string> = {};
+  if (phone) contactFields.phone = phone;
+  if (instagram) contactFields.instagram_handle = instagram;
+
   // Insert or update subscriber (for new or unsubscribed users)
   const { data: subscriber, error: dbError } = await supabase
     .from("subscribers")
@@ -84,6 +90,7 @@ export async function POST(request: NextRequest) {
         email,
         name,
         gender,
+        ...contactFields,
         status: "pending",
         subscribed_ip: subscribedIp,
         subscribed_user_agent: subscribedUserAgent,

@@ -19,6 +19,8 @@ const { state } = vi.hoisted(() => ({
     siteConfigResponse: { data: null as unknown, error: null as unknown },
     sendResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
+    upsertPayloads: [] as Record<string, unknown>[],
+    updatePayloads: [] as Record<string, unknown>[],
   },
 }));
 
@@ -42,9 +44,15 @@ vi.mock("@/lib/supabase", () => {
   };
   const subscriberBuilder = {
     select: vi.fn(() => subscriberSelectBuilder),
-    update: vi.fn(() => subscriberUpdateBuilder),
+    update: vi.fn((payload: unknown) => {
+      state.updatePayloads.push(payload as Record<string, unknown>);
+      return subscriberUpdateBuilder;
+    }),
     eq: vi.fn(() => subscriberSelectBuilder),
-    upsert: vi.fn(() => subscriberUpsertBuilder),
+    upsert: vi.fn((payload: unknown) => {
+      state.upsertPayloads.push(payload as Record<string, unknown>);
+      return subscriberUpsertBuilder;
+    }),
     maybeSingle: vi.fn(() => Promise.resolve(state.subscriberResponse)),
   };
   const intentInsertBuilder = {
@@ -102,6 +110,8 @@ beforeEach(async () => {
   };
   state.sendResponse = { error: null };
   state.sendCalls = [];
+  state.upsertPayloads = [];
+  state.updatePayloads = [];
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
 });
@@ -121,6 +131,7 @@ const validBody = {
   email: "newuser@example.com",
   name: "Mario",
   gender: "male" as const,
+  phone: "333 123 4567",
   consentVersion: "v1.0" as const,
   website: "",
 };
@@ -334,5 +345,69 @@ describe("POST /api/events/register-and-subscribe", () => {
     };
     const res = await POST(makeRequest(validBody, "10.0.0.14"));
     expect(res.status).toBe(403);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 0 — phone is REQUIRED when registering for an event (decision D1)
+// ---------------------------------------------------------------------------
+describe("POST /api/events/register-and-subscribe — phone requirement", () => {
+  it("rejects a registration with no phone", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    const withoutPhone: Record<string, unknown> = { ...validBody };
+    delete withoutPhone.phone;
+    const res = await POST(makeRequest(withoutPhone));
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a registration with an unparsable phone", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    const res = await POST(makeRequest({ ...validBody, phone: "chiamami" }));
+    expect(res.status).toBe(400);
+  });
+
+  it("persists the normalized phone and instagram on the new subscriber", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = { data: null, error: null };
+    state.upsertResponse = { data: { id: "sub-1", token: "tok-1" }, error: null };
+
+    await POST(makeRequest({ ...validBody, instagram: "instagram.com/Mario_Rossi" }));
+
+    expect(state.upsertPayloads[0]).toMatchObject({
+      phone: "+393331234567",
+      instagram_handle: "mario_rossi",
+    });
+  });
+
+  it("backfills the phone of a confirmed subscriber that has none on file", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: { id: "sub-9", name: "Mario", status: "confirmed", token: "tok-9", gender: "male" },
+      error: null,
+    };
+
+    await POST(makeRequest(validBody));
+
+    expect(state.updatePayloads[0]).toMatchObject({ phone: "+393331234567" });
+  });
+
+  it("does not overwrite the phone of a confirmed subscriber that already has one", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "sub-9",
+        name: "Mario",
+        status: "confirmed",
+        token: "tok-9",
+        gender: "male",
+        phone: "+393339999999",
+      },
+      error: null,
+    };
+
+    await POST(makeRequest(validBody));
+
+    const wrotePhone = state.updatePayloads.some((p) => "phone" in p);
+    expect(wrotePhone).toBe(false);
   });
 });

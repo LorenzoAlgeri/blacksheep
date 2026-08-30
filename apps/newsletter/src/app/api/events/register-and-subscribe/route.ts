@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   const supabase = getSupabase();
   const userAgent = getUserAgent(request);
   const email = parsed.data.email.toLowerCase();
-  const { eventId, name, gender } = parsed.data;
+  const { eventId, name, gender, phone, instagram } = parsed.data;
 
   // 7. Lookup event — must exist, be published, and deadline not passed
   const { data: event, error: eventError } = await supabase
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
   // 8. Lookup subscriber by lowercase email
   const { data: subscriber, error: subError } = await supabase
     .from("subscribers")
-    .select("id, name, status, token, gender")
+    .select("id, name, status, token, gender, phone, instagram_handle")
     .eq("email", email)
     .maybeSingle();
 
@@ -108,14 +108,21 @@ export async function POST(request: NextRequest) {
   if (subscriber?.status === "confirmed") {
     // Already confirmed → register directly to event
 
-    // Check gender: if subscriber has no gender, update it atomically
-    if (!subscriber.gender) {
-      const { error: genderError } = await supabase
+    // Backfill only what is missing: this form is often the first time a
+    // long-standing subscriber gives a phone number, but a value already on
+    // file wins over whatever was typed at the door.
+    const backfill: Record<string, string> = {};
+    if (!subscriber.gender && gender) backfill.gender = gender;
+    if (!subscriber.phone && phone) backfill.phone = phone;
+    if (!subscriber.instagram_handle && instagram) backfill.instagram_handle = instagram;
+
+    if (Object.keys(backfill).length > 0) {
+      const { error: backfillError } = await supabase
         .from("subscribers")
-        .update({ gender })
+        .update(backfill)
         .eq("id", subscriber.id);
-      if (genderError) {
-        console.error("[REGISTER_AND_SUBSCRIBE] Gender update error:", genderError.message);
+      if (backfillError) {
+        console.error("[REGISTER_AND_SUBSCRIBE] Backfill error:", backfillError.message);
         return Response.json({ error: "Errore interno." }, { status: 500 });
       }
     }
@@ -178,7 +185,11 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // pending / new / unsubscribed → upsert as pending subscriber
+  // pending / new / unsubscribed → upsert as pending subscriber.
+  // phone is guaranteed by the schema here; instagram is only sent when given.
+  const contactFields: Record<string, string> = { phone };
+  if (instagram) contactFields.instagram_handle = instagram;
+
   const { data: upserted, error: dbError } = await supabase
     .from("subscribers")
     .upsert(
@@ -186,6 +197,7 @@ export async function POST(request: NextRequest) {
         email,
         name,
         gender,
+        ...contactFields,
         status: "pending",
         subscribed_ip: ip,
         subscribed_user_agent: userAgent,

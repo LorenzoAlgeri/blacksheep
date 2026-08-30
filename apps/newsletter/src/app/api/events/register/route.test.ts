@@ -16,6 +16,7 @@ const { state } = vi.hoisted(() => ({
     insertResponse: { error: null as unknown },
     sendResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
+    updatePayloads: [] as Record<string, unknown>[],
   },
 }));
 
@@ -30,7 +31,10 @@ vi.mock("@/lib/supabase", () => {
   };
   const subscriberBuilder = {
     select: vi.fn(() => subscriberBuilder),
-    update: vi.fn(() => subscriberUpdateBuilder),
+    update: vi.fn((payload: unknown) => {
+      state.updatePayloads.push(payload as Record<string, unknown>);
+      return subscriberUpdateBuilder;
+    }),
     eq: vi.fn(() => subscriberBuilder),
     maybeSingle: vi.fn(() => Promise.resolve(state.subscriberResponse)),
   };
@@ -73,6 +77,7 @@ beforeEach(async () => {
   state.insertResponse = { error: null };
   state.sendResponse = { error: null };
   state.sendCalls = [];
+  state.updatePayloads = [];
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
 });
@@ -115,6 +120,7 @@ describe("POST /api/events/register", () => {
         status: "confirmed",
         token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         gender: "female",
+        phone: "+393330000000",
       },
       error: null,
     };
@@ -181,7 +187,14 @@ describe("POST /api/events/register", () => {
   it("returns already_registered on UNIQUE violation 23505", async () => {
     state.eventResponse = { data: validEvent, error: null };
     state.subscriberResponse = {
-      data: { id: "x", name: "M", status: "confirmed", token: "t", gender: "female" },
+      data: {
+        id: "x",
+        name: "M",
+        status: "confirmed",
+        token: "t",
+        gender: "female",
+        phone: "+393330000000",
+      },
       error: null,
     };
     state.insertResponse = {
@@ -293,6 +306,9 @@ describe("POST /api/events/register", () => {
         status: "confirmed",
         token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         gender: null,
+        // Phone already on file: this test isolates the gender backfill, the
+        // phone gate has its own suite below.
+        phone: "+393330000000",
       },
       error: null,
     };
@@ -301,5 +317,76 @@ describe("POST /api/events/register", () => {
     const body = await res.json();
     expect(body.status).toBe("registered");
     expect(state.sendCalls).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 0 — phone gate: an event registration always ends with a phone on file
+// ---------------------------------------------------------------------------
+describe("POST /api/events/register — phone gate", () => {
+  it("asks for a phone when the confirmed subscriber has none", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: { id: "sub-1", name: "Mario", status: "confirmed", token: "tok", gender: "male" },
+      error: null,
+    };
+
+    const res = await POST(makeRequest(validBody, "9.9.9.1"));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.status).toBe("phone_required");
+  });
+
+  it("stores the supplied phone and completes the registration", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: { id: "sub-2", name: "Mario", status: "confirmed", token: "tok", gender: "male" },
+      error: null,
+    };
+
+    const res = await POST(makeRequest({ ...validBody, phone: "333 123 4567" }, "9.9.9.2"));
+    const json = await res.json();
+
+    expect(json.status).toBe("registered");
+    expect(state.updatePayloads[0]).toMatchObject({ phone: "+393331234567" });
+  });
+
+  it("registers without asking when a phone is already on file", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "sub-3",
+        name: "Mario",
+        status: "confirmed",
+        token: "tok",
+        gender: "male",
+        phone: "+393339999999",
+      },
+      error: null,
+    };
+
+    const res = await POST(makeRequest(validBody, "9.9.9.3"));
+    const json = await res.json();
+
+    expect(json.status).toBe("registered");
+    expect(state.updatePayloads.some((u) => "phone" in u)).toBe(false);
+  });
+
+  it("stores an instagram handle supplied alongside the phone", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: { id: "sub-4", name: "Mario", status: "confirmed", token: "tok", gender: "male" },
+      error: null,
+    };
+
+    await POST(
+      makeRequest({ ...validBody, phone: "3331234567", instagram: "@Mario.Rossi" }, "9.9.9.4"),
+    );
+
+    expect(state.updatePayloads[0]).toMatchObject({
+      phone: "+393331234567",
+      instagram_handle: "mario.rossi",
+    });
   });
 });

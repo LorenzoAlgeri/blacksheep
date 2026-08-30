@@ -17,6 +17,8 @@ const { state } = vi.hoisted(() => ({
     fromCalls: [] as string[],
     /** Track actual Resend send() calls */
     sendCalls: 0,
+    /** Every payload passed to subscribers.upsert() */
+    upsertPayloads: [] as Record<string, unknown>[],
   },
 }));
 
@@ -41,7 +43,8 @@ vi.mock("@/lib/supabase", () => {
     b.eq = vi.fn(() => b);
     b.single = vi.fn(singleResolve);
     b.maybeSingle = vi.fn(maybeSingleResult);
-    b.upsert = vi.fn(() => {
+    b.upsert = vi.fn((payload: unknown) => {
+      state.upsertPayloads.push(payload as Record<string, unknown>);
       const inner: Record<string, (...a: unknown[]) => unknown> = {};
       inner.select = vi.fn(() => ({
         single: vi.fn(() =>
@@ -103,6 +106,7 @@ let POST: (req: Request) => Promise<Response>;
 beforeEach(async () => {
   vi.resetModules();
   state.lookupResult = null;
+  state.upsertPayloads = [];
   state.upsertToken = "upsert-token-abc";
   state.upsertError = null;
   state.resendError = null;
@@ -211,5 +215,40 @@ describe("POST /api/subscribe — email send behaviour [SEC-MED-05]", () => {
     state.lookupResult = { id: "sub-3", token: "tok-3", status: "blocked" };
     await POST(makeReq());
     expect(state.sendCalls).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 0 — phone + instagram are optional here (decision D1)
+// ---------------------------------------------------------------------------
+describe("POST /api/subscribe — contact fields", () => {
+  it("persists the normalized phone and instagram handle", async () => {
+    state.lookupResult = null;
+    await POST(makeReq({ phone: "333 123 4567", instagram: "@Lorenzo.Algerii" }));
+    expect(state.upsertPayloads[0]).toMatchObject({
+      phone: "+393331234567",
+      instagram_handle: "lorenzo.algerii",
+    });
+  });
+
+  it("leaves the contact columns untouched when the fields are absent", async () => {
+    state.lookupResult = null;
+    await POST(makeReq());
+    // undefined (not null): an upsert must never wipe a number collected earlier
+    expect(state.upsertPayloads[0].phone).toBeUndefined();
+    expect(state.upsertPayloads[0].instagram_handle).toBeUndefined();
+  });
+
+  it("still subscribes when only the phone is given", async () => {
+    state.lookupResult = null;
+    const res = await POST(makeReq({ phone: "+39 333 123 4567" }));
+    expect(res.status).toBe(200);
+    expect(state.upsertPayloads[0].phone).toBe("+393331234567");
+  });
+
+  it("rejects an unparsable phone with 400", async () => {
+    state.lookupResult = null;
+    const res = await POST(makeReq({ phone: "chiamami" }));
+    expect(res.status).toBe(400);
   });
 });

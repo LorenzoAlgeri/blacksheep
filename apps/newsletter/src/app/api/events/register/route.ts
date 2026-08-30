@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   // 2. Lookup the subscriber by lowercase email
   const { data: subscriber, error: subError } = await supabase
     .from("subscribers")
-    .select("id, name, status, token, gender")
+    .select("id, name, status, token, gender, phone, instagram_handle")
     .eq("email", email)
     .maybeSingle();
 
@@ -119,6 +119,33 @@ export async function POST(request: NextRequest) {
       .eq("id", subscriber.id);
     if (genderError) {
       console.error("[EVENTS_REGISTER] Gender update error:", genderError.message);
+      return Response.json({ error: "Errore interno." }, { status: 500 });
+    }
+  }
+
+  // 4b. confirmed → phone gate. An event registration must always end with a
+  // reachable number on file (decision D1): WhatsApp is the channel that gets
+  // read the night of the event. Legacy subscribers are asked once, here.
+  const incomingPhone = parsed.data.phone ?? null;
+  const incomingInstagram = parsed.data.instagram ?? null;
+
+  if (!subscriber.phone && !incomingPhone) {
+    return Response.json({ status: "phone_required" });
+  }
+
+  const contactUpdate: Record<string, string> = {};
+  if (!subscriber.phone && incomingPhone) contactUpdate.phone = incomingPhone;
+  if (!subscriber.instagram_handle && incomingInstagram) {
+    contactUpdate.instagram_handle = incomingInstagram;
+  }
+
+  if (Object.keys(contactUpdate).length > 0) {
+    const { error: contactError } = await supabase
+      .from("subscribers")
+      .update(contactUpdate)
+      .eq("id", subscriber.id);
+    if (contactError) {
+      console.error("[EVENTS_REGISTER] Contact update error:", contactError.message);
       return Response.json({ error: "Errore interno." }, { status: 500 });
     }
   }

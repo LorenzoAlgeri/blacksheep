@@ -66,7 +66,7 @@ function makeRequest(token: string, slug: string): Request {
 
 describe("GET /api/events/register-from-email", () => {
   it("inserts registration and redirects to status=ok on confirmed token + published event", async () => {
-    state.subscriberResponse = { data: { id: "sub-1", status: "confirmed" } };
+    state.subscriberResponse = { data: { id: "sub-1", status: "confirmed", gender: "male" } };
     state.eventResponse = { data: { id: "evt-1", status: "published" } };
     const res = await GET(makeRequest(VALID_TOKEN, VALID_SLUG));
     expect(res.status).toBe(303);
@@ -74,7 +74,7 @@ describe("GET /api/events/register-from-email", () => {
   });
 
   it("redirects to status=already on UNIQUE violation 23505", async () => {
-    state.subscriberResponse = { data: { id: "sub-1", status: "confirmed" } };
+    state.subscriberResponse = { data: { id: "sub-1", status: "confirmed", gender: "male" } };
     state.eventResponse = { data: { id: "evt-1", status: "published" } };
     state.insertResponse = { error: { code: "23505" } };
     const res = await GET(makeRequest(VALID_TOKEN, VALID_SLUG));
