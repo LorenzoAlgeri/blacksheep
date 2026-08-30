@@ -1,0 +1,115 @@
+# BLACK SHEEP — Roadmap operativa
+
+> **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
+> Aggiornato per l'ultima volta: 2026-08-30.
+>
+> **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
+> task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
+> Non aggiungere fasi nuove senza discuterle con Lorenzo: le idee vanno in "Parcheggio".
+
+## Direzione (decisa il 2026-08-30)
+
+Black Sheep è **il case study**. Il prodotto vendibile è lo stack: CRM eventi + liste +
+presenze + canali (email/push/WhatsApp) per organizzatori di serate, locali e collettivi.
+Il cuneo contro Xceed/Dice/Fever: **loro tengono i dati dei clienti, noi li diamo all'organizzatore.**
+
+Pricing di riferimento: setup fee 800–1.500 € + canone 49–99 €/mese (o fee per evento).
+Il canone puro 150–300 € non è validato — l'unico dato reale osservato è 1.000 € una tantum.
+Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
+
+---
+
+## Fase 0 — Dati che sbloccano tutto (1–2 gg)
+
+- [ ] Migration: `subscribers.phone text`, `subscribers.instagram_handle text` (entrambi nullable per i legacy)
+- [ ] Form iscrizione: campo telefono + campo Instagram (vedi Decisione D1 sull'obbligatorietà)
+- [ ] Form registrazione evento: stessi campi quando il subscriber non li ha ancora
+- [ ] Zod: `subscribeSchema` e `registerAndSubscribeSchema` aggiornati (la validazione telefono esiste già in `contactHelpSchema`)
+- [ ] Export CSV/XLSX: nuove colonne telefono + IG
+- [ ] Sunset policy: nuovo `status='expired'`, cron che marca i pending non confermati dopo 14 giorni (NON cancellare: audit GDPR + re-opt-in)
+- [ ] Invio email da sottodominio dedicato (`mail.blacksheep.community`): dominio su Resend, DNS SPF/DKIM/DMARC, `RESEND_FROM_EMAIL` aggiornato
+- [ ] Privacy policy aggiornata (telefono + IG + finalità WhatsApp futura)
+
+**Done quando:** un'iscrizione nuova salva telefono e IG, i pending scaduti spariscono dagli invii, e una mail di prova passa DMARC da `mail.`.
+
+## Fase 1 — QR check-in end-to-end (4–6 gg)
+
+- [ ] Token firmato HMAC per registrazione (segreto in env, mai UUID nudo)
+- [ ] Generazione QR + pass PDF/PNG alla conferma registrazione, allegato e linkato nell'email
+- [ ] Scanner PWA nell'admin: fotocamera, validazione firma **offline**, coda IndexedDB, sync al ritorno di rete (oggi `public/sw.js` gestisce solo le push: va esteso)
+- [ ] Anti-passback: secondo scan dello stesso token → "già entrato", con orario del primo ingresso
+- [ ] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
+- [ ] Test E2E: scan valido, scan doppio, scan offline poi sync, token manomesso
+
+**Done quando:** una serata vera viene fatta col telefono in mano, senza rete, e i numeri tornano.
+
+**Dopo (non bloccante):** pass Apple/Google Wallet — Apple richiede Developer Program 99 $/anno.
+
+## Fase 2 — Segmentazione (3–4 gg)
+
+- [ ] Eseguire il piano già scritto: `docs/plans/2026-04-26-segmentation-and-tagging.md` (tabelle `tags` + `subscriber_tags`, search bar, `audience_filter` sulle campagne)
+- [ ] `capacity` che blocca davvero le registrazioni (oggi è solo decorativa) + lista d'attesa
+- [ ] Segmenti derivati dalle presenze, non dalle aperture: "sempre presente", "una volta 6 mesi fa", "iscritto mai venuto"
+
+## Fase 3 — Il drop (2 gg)
+
+- [ ] Presale e tavoli visibili alla lista 24–48h prima di Instagram, quantità limitata
+- [ ] Countdown e "posti residui" nell'email e nella pagina evento
+- [ ] KPI end-to-end: email → click → registrazione (`source='email_link'`) → presenza. **L'open rate esce dai report.**
+
+## Fase 4 — Automazioni AI (2–3 gg)
+
+- [ ] Recap T+12h: entro le 17 del giorno dopo, email con foto della serata + presale della data successiva (pipeline n8n: upload → selezione → copy → invio)
+- [ ] Clustering comportamentale sulle presenze → segmenti nominati che alimentano la Fase 2
+- [ ] Dedup e identità unica tra email / telefono / IG
+- [ ] Media kit generato dai dati (serve anche se la strada A resta chiusa: è materiale di vendita)
+
+## Fase 5 — Galleria foto per evento (4–5 gg)
+
+- [ ] Upload foto per evento (admin), storage su Supabase Storage
+- [ ] Galleria accessibile **solo a chi ha fatto check-in**, via token personale
+- [ ] Tracciamento di chi apre/scarica → dato di identità
+- [ ] Richiesta rimozione foto (GDPR) gestita in un click dall'admin
+- [ ] **Fuori scope:** feed pubblico, commenti, chat tra utenti (vedi Parcheggio)
+
+## Fase 6 — Multi-tenancy e billing (15–25 gg) — BLOCCATA
+
+- [ ] **Prerequisito: 10 conversazioni con organizzatori veri sul prezzo.** Finché non sono fatte, non si scrive una riga.
+- [ ] `org_id` su tutte le tabelle + RLS reali (oggi è deny-anon e tutto passa dalla service-role key)
+- [ ] Auth multi-utente con ruoli (oggi: un solo admin da `ADMIN_EMAIL` in env)
+- [ ] Onboarding self-serve, billing, branding per tenant
+- [ ] Rate limit condiviso (oggi è una Map in memoria: non regge più istanze serverless)
+
+---
+
+## Progetto separato — Assistente vendite (workspace a parte)
+
+Non è un'app da costruire: è archivio + AI + automazioni.
+
+- [ ] Archivio lead (Airtable o Supabase): azienda, tipo (locale/collettivo/agenzia), frequenza serate, capienza, contatti, stato pipeline, prossima azione
+- [ ] Configurare le skill che Lorenzo ha già installate: `daily-leads-brief`, `sales-review`
+- [ ] Skill `pricing-nightlife`: prezzo per profilo cliente, non listino generico
+- [ ] Skill `outreach-nightlife`: DM e email B2B in italiano, con sequenza di follow-up
+- [ ] Skill `weekly-march`: lunedì → 5 lead qualificati, 3 follow-up dovuti, 1 cosa da spedire
+- [ ] Template preventivo + generatore PDF
+- [ ] Playbook di vendita ricavato dal libro B2B che Lorenzo manderà (uso come riferimento, non ridistribuibile)
+- [ ] Pannello progetti: usare Notion/Airtable, **non** costruirlo da zero
+
+**Vincoli da non violare:** automatizzare i DM Instagram viola i ToS Meta (l'account a rischio è quello del brand). WhatsApp Business API richiede BSP, template approvati, opt-in e si paga a conversazione. Cold email B2B a indirizzi aziendali: legittimo interesse + opt-out, va bene.
+
+---
+
+## Decisioni aperte
+
+| #   | Decisione                                                       | Default proposto                                                                                                                                                   |
+| --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | Telefono obbligatorio all'iscrizione?                           | Obbligatorio per le nuove iscrizioni, IG opzionale. Costo: qualche punto di conversione. Alternativa: opzionale ora, obbligatorio solo per registrarsi a un evento |
+| D2  | Il QR lo scansiona chi?                                         | Admin/staff dalla PWA. Nessuna app nativa in v1                                                                                                                    |
+| D3  | Foto galleria: solo chi ha fatto check-in o tutti gli iscritti? | Solo check-in (è la leva)                                                                                                                                          |
+| D4  | Guscio Capacitor: si porta avanti?                              | Sospeso finché il QR non è pronto — è la funzione nativa che serve per passare la review                                                                           |
+
+## Parcheggio (idee valutate e messe da parte, con motivo)
+
+- **Social/feed pubblico con commenti** — muore sotto i 20k iscritti, moderazione quotidiana, rischio GDPR sulle foto. Ripescabile solo dopo la Fase 5.
+- **Strada A (vendere audience ai brand)** — richiede media kit e numeri; il media kit si genera comunque in Fase 4.
+- **Strada B (merch)** — serve una lista 20–30k. Orizzonte 24–36 mesi.
