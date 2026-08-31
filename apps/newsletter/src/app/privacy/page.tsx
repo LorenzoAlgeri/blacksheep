@@ -52,6 +52,16 @@ export default function PrivacyPage() {
             <li>Indirizzo email (obbligatorio)</li>
             <li>Nome (opzionale)</li>
             <li>
+              Numero di telefono &mdash; facoltativo all&apos;iscrizione alla newsletter,
+              obbligatorio per registrarsi alla lista di un evento: lo usiamo per le comunicazioni
+              urgenti sulla serata (ingresso, cambi di programma), su WhatsApp o SMS
+            </li>
+            <li>
+              Nome utente Instagram (opzionale) &mdash; per riconoscerti tra i canali e per i
+              contenuti della serata
+            </li>
+            <li>Genere &mdash; per la gestione degli ingressi e delle statistiche della serata</li>
+            <li>
               Indirizzo IP e User-Agent del browser (per finalit&agrave; di audit del consenso)
             </li>
             <li>Data e ora dell&apos;iscrizione</li>
@@ -124,6 +134,11 @@ export default function PrivacyPage() {
             I tuoi dati vengono conservati fino alla disiscrizione. Puoi richiedere la cancellazione
             completa tramite il link &quot;Cancella tutti i miei dati&quot; nella pagina di
             disiscrizione.
+          </p>
+          <p className="font-body text-sm text-bs-cream/50 leading-relaxed">
+            Se non confermi l&apos;iscrizione entro 14 giorni, il tuo indirizzo viene marcato come
+            scaduto e non riceve pi&ugrave; alcuna comunicazione. Il dato resta registrato solo come
+            prova del consenso mai perfezionato; puoi iscriverti di nuovo quando vuoi.
           </p>
         </section>
 

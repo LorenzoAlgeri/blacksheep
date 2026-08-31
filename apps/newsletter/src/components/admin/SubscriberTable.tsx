@@ -16,7 +16,7 @@ type Subscriber = {
   follow_up_last_sent_at: string | null;
 };
 
-type Tab = "confirmed" | "pending" | "blocked";
+type Tab = "confirmed" | "pending" | "blocked" | "expired";
 type FollowUpMode = "all" | "selected" | "oldest";
 
 const FOLLOW_UP_INTERVAL_HOURS = 48;
@@ -91,6 +91,7 @@ export function SubscriberTable() {
     confirmed: 0,
     pending: 0,
     blocked: 0,
+    expired: 0,
   });
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -128,6 +129,7 @@ export function SubscriberTable() {
           confirmed: Number(data.statusCounts?.confirmed ?? 0),
           pending: Number(data.statusCounts?.pending ?? 0),
           blocked: Number(data.statusCounts?.blocked ?? 0),
+          expired: Number(data.statusCounts?.expired ?? 0),
         });
 
         const pendingIds = currentSubscribers
@@ -245,6 +247,9 @@ export function SubscriberTable() {
     { key: "confirmed", label: "Confermati" },
     { key: "pending", label: "In attesa" },
     { key: "blocked", label: "Bloccati" },
+    // Sunset policy: never-confirmed addresses parked after 14 days. Visible so
+    // a drop in "In attesa" has somewhere to be accounted for.
+    { key: "expired", label: "Scaduti" },
   ];
 
   if (loading) {

@@ -10,7 +10,7 @@
 > Vercel CLI (che al 2026-08-30 non risulta installata su questa macchina: `npm i -g vercel`).
 > Il branch di lavoro è `feat/blacksheep-list`.
 
-Aggiornato: 2026-08-30.
+Aggiornato: 2026-08-31.
 
 ---
 
@@ -24,6 +24,13 @@ Da eseguire **prima** del deploy del codice: il codice nuovo scrive su colonne c
       Rollback documentale: `.rollback_20260830000000_subscriber_contact_fields.sql`
       (attenzione: droppare le colonne cancella i numeri già raccolti).
 
+- [ ] `apps/newsletter/supabase/migrations/20260831000000_subscriber_sunset_status.sql`
+      — aggiunge il valore `expired` al CHECK di `subscribers.status` e l'indice per lo sweep
+      giornaliero. Da eseguire **prima** del deploy: senza, il cron `/api/cron/expire-pending`
+      fallisce a ogni scrittura.
+      Rollback: `.rollback_20260831000000_subscriber_sunset_status.sql` (riporta a `pending` le
+      righe gia' scadute, altrimenti il CHECK stretto non si ricrea).
+
 **Verifica dopo l'esecuzione:**
 
 ```sql
@@ -35,13 +42,24 @@ Devono comparire due righe, entrambe `YES`.
 
 ## 2. Variabili d'ambiente (Vercel → progetto newsletter)
 
-- [ ] Nessuna nuova variabile richiesta dal lavoro di Fase 0 finora.
+- [ ] Nessuna nuova variabile richiesta finora. `CRON_SECRET` deve gia' esistere: e' quella
+      che autentica anche il nuovo cron `/api/cron/expire-pending`.
 
 ## 3. DNS / servizi esterni
 
 - [ ] (Fase 0, non ancora implementato) Sottodominio `mail.blacksheep.community` su Resend:
       creare il dominio, copiare i record SPF/DKIM/DMARC nel DNS, attendere la verifica,
       poi aggiornare `RESEND_FROM_EMAIL` su Vercel.
+
+## 3-bis. Cron
+
+Il nuovo job e' dichiarato in `apps/newsletter/vercel.json` (`/api/cron/expire-pending`, ogni
+giorno alle 04:00) e viene registrato da Vercel al primo deploy di produzione. Da controllare
+nella dashboard dopo il deploy:
+
+- [ ] Il cron `expire-pending` compare tra i Cron Jobs del progetto ed e' abilitato.
+- [ ] Prima esecuzione: il numero di iscritti "In attesa" scende e ricompare sotto "Scaduti"
+      nell'admin (oggi sono ~199 pending, molti dei quali storici).
 
 ## 4. Ordine di esecuzione del deploy
 
@@ -58,6 +76,7 @@ Devono comparire due righe, entrambe `YES`.
 - [ ] Registrazione a un evento da parte di un iscritto storico senza numero → viene chiesto
       il telefono una volta sola; alla seconda registrazione non lo richiede più.
 - [ ] Export XLSX di un evento: colonne Telefono e Instagram popolate.
+- [ ] Pagina privacy: elenca telefono, Instagram, genere e la regola dei 14 giorni.
 
 ## 6. Storico (già eseguito in produzione)
 

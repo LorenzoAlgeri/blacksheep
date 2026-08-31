@@ -31,6 +31,14 @@ const mockSubscribers = [
     created_at: "2026-01-17T10:00:00Z",
     confirmed_at: null,
   },
+  {
+    id: "4",
+    email: "expired@test.com",
+    name: null,
+    status: "expired",
+    created_at: "2026-01-01T10:00:00Z",
+    confirmed_at: null,
+  },
 ];
 
 // Default mock implementation: parses ?status=<state> from URL and returns
@@ -42,6 +50,7 @@ function statusCountsFor(rows: typeof mockSubscribers) {
     confirmed: rows.filter((s) => s.status === "confirmed").length,
     pending: rows.filter((s) => s.status === "pending").length,
     blocked: rows.filter((s) => s.status === "blocked").length,
+    expired: rows.filter((s) => s.status === "expired").length,
   };
 }
 
@@ -196,5 +205,35 @@ describe("SubscriberTable", () => {
     // Fix: followUpReadyCount comes from API and stays 5
     await waitFor(() => screen.getByTestId("followup-ready-count"));
     expect(screen.getByTestId("followup-ready-count").textContent).toBe("5");
+  });
+});
+
+describe("SubscriberTable — sunset tab", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockFetch.mockImplementation(defaultFetchImpl);
+  });
+
+  it("offers a tab for the expired subscribers", async () => {
+    render(<SubscriberTable />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Scaduti/i })).toBeInTheDocument();
+    });
+  });
+
+  it("lists the expired subscribers when that tab is selected", async () => {
+    const user = userEvent.setup();
+    render(<SubscriberTable />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Scaduti/i })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Scaduti/i }));
+
+    // The component renders both the mobile card list and the desktop table.
+    await waitFor(() => {
+      expect(screen.getAllByText("expired@test.com").length).toBeGreaterThan(0);
+    });
+    expect(mockFetch.mock.calls.some(([url]) => String(url).includes("status=expired"))).toBe(true);
   });
 });

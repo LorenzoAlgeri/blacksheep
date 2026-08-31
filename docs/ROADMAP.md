@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0: restano sunset, sottodominio, privacy).
+> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0 chiusa lato codice: resta il sottodominio `mail.`, che e' configurazione DNS).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -30,13 +30,14 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Flusso click-da-email (`/api/events/register-from-email`): stesso gate telefono del form, con pagina di completamento (oggi gestisce solo `gender_required`)
 - [x] Zod: `subscribeSchema` e `registerAndSubscribeSchema` aggiornati (la validazione telefono esiste già in `contactHelpSchema`)
 - [x] Export CSV/XLSX: nuove colonne telefono + IG
-- [ ] Sunset policy: nuovo `status='expired'`, cron che marca i pending non confermati dopo 14 giorni (NON cancellare: audit GDPR + re-opt-in)
+- [x] Admin: tab "Scaduti" per non far sparire in silenzio i pending scaduti
+- [x] Sunset policy: nuovo `status='expired'`, cron che marca i pending non confermati dopo 14 giorni (NON cancellare: audit GDPR + re-opt-in)
 - [ ] Invio email da sottodominio dedicato (`mail.blacksheep.community`): dominio su Resend, DNS SPF/DKIM/DMARC, `RESEND_FROM_EMAIL` aggiornato
-- [ ] Privacy policy aggiornata (telefono + IG + finalità WhatsApp futura)
+- [x] Privacy policy aggiornata (telefono + IG + finalità WhatsApp futura)
 
 **Done quando:** un'iscrizione nuova salva telefono e IG, i pending scaduti spariscono dagli invii, e una mail di prova passa DMARC da `mail.`.
 
-**Stato 2026-08-31:** back-end e UI completi e verdi (767 test, tsc pulito, build ok). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Il telefono e' chiesto una volta sola su tutti e tre i percorsi (form evento, dialog non-iscritto, click-da-email). Restano sunset, sottodominio `mail.` e privacy policy.
+**Stato 2026-08-31:** back-end e UI completi e verdi (767 test, tsc pulito, build ok). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Il telefono e' chiesto una volta sola su tutti e tre i percorsi (form evento, dialog non-iscritto, click-da-email). Sunset policy e privacy fatte. Resta solo il sottodominio `mail.`, che e' configurazione DNS/Resend, non codice — vedi docs/DEPLOY-PENDING.md.
 
 ## Fase 1 — QR check-in end-to-end (4–6 gg)
 
