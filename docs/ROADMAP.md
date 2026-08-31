@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-30 (Fase 0: back-end fatto, UI da fare).
+> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0: restano sunset, sottodominio, privacy).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -25,9 +25,9 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] API `/api/subscribe`: accetta e normalizza telefono + Instagram (opzionali)
 - [x] API `/api/events/register-and-subscribe`: telefono OBBLIGATORIO, backfill di ciò che manca
 - [x] API `/api/events/register`: gate `phone_required` per l'iscritto che non ha un numero
-- [ ] Form iscrizione (UI): campo telefono + campo Instagram, entrambi opzionali
-- [ ] Form registrazione evento (UI): campo telefono nel dialog non-iscritto + nuovo `PhoneRequiredDialog` per lo stato `phone_required` (hook `useEventRegistration`)
-- [ ] Flusso click-da-email (`/api/events/register-from-email`): stesso gate telefono del form, con pagina di completamento (oggi gestisce solo `gender_required`)
+- [x] Form iscrizione (UI): campo telefono + campo Instagram, entrambi opzionali
+- [x] Form registrazione evento (UI): campo telefono nel dialog non-iscritto + nuovo `PhoneRequiredDialog` per lo stato `phone_required` (hook `useEventRegistration`)
+- [x] Flusso click-da-email (`/api/events/register-from-email`): stesso gate telefono del form, con pagina di completamento (oggi gestisce solo `gender_required`)
 - [x] Zod: `subscribeSchema` e `registerAndSubscribeSchema` aggiornati (la validazione telefono esiste già in `contactHelpSchema`)
 - [x] Export CSV/XLSX: nuove colonne telefono + IG
 - [ ] Sunset policy: nuovo `status='expired'`, cron che marca i pending non confermati dopo 14 giorni (NON cancellare: audit GDPR + re-opt-in)
@@ -36,7 +36,7 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 
 **Done quando:** un'iscrizione nuova salva telefono e IG, i pending scaduti spariscono dagli invii, e una mail di prova passa DMARC da `mail.`.
 
-**Stato 2026-08-30:** back-end completo e verde (740 test, tsc pulito). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Manca tutta la UI, il gate sul click-da-email, il sunset e il sottodominio.
+**Stato 2026-08-31:** back-end e UI completi e verdi (767 test, tsc pulito, build ok). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Il telefono e' chiesto una volta sola su tutti e tre i percorsi (form evento, dialog non-iscritto, click-da-email). Restano sunset, sottodominio `mail.` e privacy policy.
 
 ## Fase 1 — QR check-in end-to-end (4–6 gg)
 

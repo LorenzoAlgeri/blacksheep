@@ -9,6 +9,7 @@ import { PendingConfirmationDialog } from "./dialogs/PendingConfirmationDialog";
 import { AlreadyRegisteredDialog } from "./dialogs/AlreadyRegisteredDialog";
 import { NoSubscriberDialog } from "./dialogs/NoSubscriberDialog";
 import { GenderRequiredDialog } from "./dialogs/GenderRequiredDialog";
+import { PhoneRequiredDialog } from "./dialogs/PhoneRequiredDialog";
 import { ContactHelpDialog } from "./ContactHelpDialog";
 import type { EventCardData } from "./EventCard";
 
@@ -20,8 +21,15 @@ interface EventRegistrationFlowProps {
 export function EventRegistrationFlow({ event, onClose }: EventRegistrationFlowProps) {
   const titleId = useId();
   const descId = useId();
-  const { state, isSubmitting, register, registerAndSubscribe, submitGender, dismiss } =
-    useEventRegistration(event.id);
+  const {
+    state,
+    isSubmitting,
+    register,
+    registerAndSubscribe,
+    submitGender,
+    submitPhone,
+    dismiss,
+  } = useEventRegistration(event.id);
   const [showContactHelp, setShowContactHelp] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
 
@@ -85,7 +93,9 @@ export function EventRegistrationFlow({ event, onClose }: EventRegistrationFlowP
         open
         email={submittedEmail}
         onClose={handleClose}
-        onSubmit={(email, name, gender) => registerAndSubscribe(email, name, gender)}
+        onSubmit={(email, name, gender, phone, instagram) =>
+          registerAndSubscribe(email, name, gender, phone, instagram)
+        }
         isSubmitting={isSubmitting}
       />
     );
@@ -105,6 +115,17 @@ export function EventRegistrationFlow({ event, onClose }: EventRegistrationFlowP
 
   if (state.kind === "gender_required") {
     return <GenderRequiredDialog open onSubmit={submitGender} onCancel={handleClose} />;
+  }
+
+  if (state.kind === "phone_required") {
+    return (
+      <PhoneRequiredDialog
+        open
+        onSubmit={submitPhone}
+        onCancel={handleClose}
+        isSubmitting={isSubmitting}
+      />
+    );
   }
 
   // idle | submitting | error — show form dialog

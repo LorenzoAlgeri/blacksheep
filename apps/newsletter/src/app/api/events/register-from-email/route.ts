@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod/v4";
 import { getSupabase } from "@/lib/supabase";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
-import { genderSchema } from "@/lib/validations";
+import { genderSchema, optionalPhoneSchema, optionalInstagramSchema } from "@/lib/validations";
 
 /**
  * GET /api/events/register-from-email — token-based registration trigger
@@ -10,12 +10,13 @@ import { genderSchema } from "@/lib/validations";
  *
  * Recipients click the {{TOKEN}}-substituted link and land here. We look
  * up the subscriber by token (must be confirmed) and the event by slug
- * (must be published). If gender is missing, redirect with gender_required
- * status so the page can prompt the user. Otherwise INSERT the registration
- * with source='email_link'.
+ * (must be published). If gender or phone are missing, redirect with
+ * gender_required / phone_required so the page can prompt for them. Otherwise
+ * INSERT the registration with source='email_link'.
  *
- * POST handles the gender submission: updates subscriber gender, then
- * registers for the event in one flow.
+ * POST handles those submissions: it stores whatever of gender / phone /
+ * instagram is still missing, then registers for the event in one flow. It
+ * answers with the next missing field when something is still needed.
  *
  * No rate limit: tokens are unguessable secrets, and the link is one-shot
  * for the recipient (idempotent via UNIQUE constraint).
@@ -30,14 +31,21 @@ const QuerySchema = z.object({
     .max(80),
 });
 
-const GenderPostSchema = z.object({
+/**
+ * Every field is optional: the page sends only what the subscriber was asked
+ * for. What is still missing after the update comes back as a *_required
+ * status instead of an error.
+ */
+const CompletionPostSchema = z.object({
   token: z.uuid(),
   event_slug: z
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .min(3)
     .max(80),
-  gender: genderSchema,
+  gender: genderSchema.optional(),
+  phone: optionalPhoneSchema,
+  instagram: optionalInstagramSchema,
 });
 
 function redirectTo(siteUrl: string, slug: string, status: string, extra?: string): Response {
@@ -88,7 +96,7 @@ export async function GET(request: NextRequest) {
 
   const { data: subscriber } = await supabase
     .from("subscribers")
-    .select("id, status, gender")
+    .select("id, status, gender, phone")
     .eq("token", token)
     .maybeSingle();
 
@@ -108,6 +116,10 @@ export async function GET(request: NextRequest) {
 
   if (!subscriber.gender) {
     return redirectTo(siteUrl, slug, "gender_required", `&token=${token}&event_slug=${slug}`);
+  }
+
+  if (!subscriber.phone) {
+    return redirectTo(siteUrl, slug, "phone_required", `&token=${token}&event_slug=${slug}`);
   }
 
   const insertError = await registerSubscriber(supabase, event.id, subscriber.id, request);
@@ -137,17 +149,17 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Richiesta non valida" }, { status: 400 });
   }
 
-  const parsed = GenderPostSchema.safeParse(body);
+  const parsed = CompletionPostSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Dati non validi" }, { status: 400 });
   }
 
-  const { token, event_slug: slug, gender } = parsed.data;
+  const { token, event_slug: slug, gender, phone, instagram } = parsed.data;
   const supabase = getSupabase();
 
   const { data: subscriber } = await supabase
     .from("subscribers")
-    .select("id, status")
+    .select("id, status, gender, phone, instagram_handle")
     .eq("token", token)
     .maybeSingle();
 
@@ -165,7 +177,23 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Evento non disponibile" }, { status: 400 });
   }
 
-  await supabase.from("subscribers").update({ gender }).eq("id", subscriber.id);
+  // Store only what is missing: a value already on file always wins.
+  const completion: Record<string, string> = {};
+  if (!subscriber.gender && gender) completion.gender = gender;
+  if (!subscriber.phone && phone) completion.phone = phone;
+  if (!subscriber.instagram_handle && instagram) completion.instagram_handle = instagram;
+
+  if (Object.keys(completion).length > 0) {
+    await supabase.from("subscribers").update(completion).eq("id", subscriber.id);
+  }
+
+  // Still incomplete → tell the page what to ask for next instead of registering.
+  if (!subscriber.gender && !gender) {
+    return Response.json({ status: "gender_required" });
+  }
+  if (!subscriber.phone && !phone) {
+    return Response.json({ status: "phone_required" });
+  }
 
   const insertError = await registerSubscriber(supabase, event.id, subscriber.id, request);
 

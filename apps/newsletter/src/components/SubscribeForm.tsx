@@ -8,6 +8,7 @@ import { GENDER_VALUES, type Gender } from "@/lib/validations";
 import { basePath } from "@/lib/base-path";
 import { SuccessMessage } from "./SuccessMessage";
 import { validateEmail, type EmailValidation } from "@/lib/email-validation";
+import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -21,11 +22,24 @@ const subscribeFormSchema = z
     emailConfirmation: z.email("Inserisci un'email valida"),
     gender: z.enum(GENDER_VALUES, { error: "Seleziona un'opzione" }),
     name: z.string().max(100).optional(),
+    // Optional here by product decision (D1): on the newsletter form an extra
+    // required field costs signups. It becomes mandatory only when registering
+    // for an event.
+    phone: z.string().optional(),
+    instagram: z.string().optional(),
     website: z.string().optional(),
   })
   .refine((d) => d.email.toLowerCase() === d.emailConfirmation.toLowerCase(), {
     message: "Le due email non coincidono",
     path: ["emailConfirmation"],
+  })
+  .refine((d) => !d.phone?.trim() || normalizePhone(d.phone) !== null, {
+    message: "Numero di telefono non valido",
+    path: ["phone"],
+  })
+  .refine((d) => !d.instagram?.trim() || normalizeInstagramHandle(d.instagram) !== null, {
+    message: "Handle Instagram non valido",
+    path: ["instagram"],
   });
 
 type SubscribeFormData = z.infer<typeof subscribeFormSchema>;
@@ -37,6 +51,10 @@ export function SubscribeForm() {
   const emailErrorId = useId();
   const confirmErrorId = useId();
   const genderErrorId = useId();
+  const phoneFieldId = useId();
+  const phoneErrorId = useId();
+  const instagramFieldId = useId();
+  const instagramErrorId = useId();
 
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -68,6 +86,12 @@ export function SubscribeForm() {
           email: data.email,
           gender: data.gender,
           name: data.name,
+          // Normalized client-side too, so what the user sees confirmed is what
+          // gets stored; the server re-normalizes anyway.
+          phone: data.phone?.trim() ? (normalizePhone(data.phone) ?? undefined) : undefined,
+          instagram: data.instagram?.trim()
+            ? (normalizeInstagramHandle(data.instagram) ?? undefined)
+            : undefined,
           website: data.website,
         }),
       });
@@ -245,6 +269,49 @@ export function SubscribeForm() {
           className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
           {...register("name")}
         />
+      </div>
+
+      <div data-motion="input">
+        <label htmlFor={phoneFieldId} className="sr-only">
+          Telefono (opzionale)
+        </label>
+        <input
+          id={phoneFieldId}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="Telefono (opzionale)"
+          aria-invalid={!!errors.phone}
+          aria-describedby={errors.phone ? phoneErrorId : undefined}
+          className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
+          {...register("phone")}
+        />
+        {errors.phone && (
+          <p id={phoneErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-1">
+            {errors.phone.message}
+          </p>
+        )}
+      </div>
+
+      <div data-motion="input">
+        <label htmlFor={instagramFieldId} className="sr-only">
+          Instagram (opzionale)
+        </label>
+        <input
+          id={instagramFieldId}
+          type="text"
+          autoComplete="off"
+          placeholder="Instagram (opzionale)"
+          aria-invalid={!!errors.instagram}
+          aria-describedby={errors.instagram ? instagramErrorId : undefined}
+          className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
+          {...register("instagram")}
+        />
+        {errors.instagram && (
+          <p id={instagramErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-1">
+            {errors.instagram.message}
+          </p>
+        )}
       </div>
 
       <button

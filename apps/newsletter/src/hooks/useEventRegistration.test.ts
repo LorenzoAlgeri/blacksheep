@@ -218,7 +218,13 @@ describe("useEventRegistration", () => {
     mockFetch.mockResolvedValueOnce(makeResponse({ status: "pending_confirmation" }));
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
     await act(async () => {
-      await result.current.registerAndSubscribe("user@example.com", "Mario", "female" as Gender);
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        "Mario",
+        "female" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
     expect(result.current.state.kind).toBe("pending_confirmation");
   });
@@ -233,7 +239,13 @@ describe("useEventRegistration", () => {
     );
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
     await act(async () => {
-      await result.current.registerAndSubscribe("user@example.com", undefined, "male" as Gender);
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        undefined,
+        "male" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
     expect(result.current.state.kind).toBe("registered");
     if (result.current.state.kind === "registered") {
@@ -251,12 +263,24 @@ describe("useEventRegistration", () => {
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
 
     act(() => {
-      void result.current.registerAndSubscribe("user@example.com", "Mario", "female" as Gender);
+      void result.current.registerAndSubscribe(
+        "user@example.com",
+        "Mario",
+        "female" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
 
     // Second call while first is in-flight — should be ignored
     await act(async () => {
-      await result.current.registerAndSubscribe("user@example.com", "Mario", "female" as Gender);
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        "Mario",
+        "female" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -268,7 +292,13 @@ describe("useEventRegistration", () => {
     mockFetch.mockResolvedValueOnce(makeResponse({ status: "pending_confirmation" }));
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
     await act(async () => {
-      await result.current.registerAndSubscribe("user@example.com", "Mario", "female" as Gender);
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        "Mario",
+        "female" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toContain("/api/events/register-and-subscribe");
@@ -284,7 +314,13 @@ describe("useEventRegistration", () => {
     mockFetch.mockRejectedValueOnce(new Error("Network down"));
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
     await act(async () => {
-      await result.current.registerAndSubscribe("user@example.com", undefined, "male" as Gender);
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        undefined,
+        "male" as Gender,
+        "+393331234567",
+        undefined,
+      );
     });
     expect(result.current.state.kind).toBe("error");
   });
@@ -301,5 +337,78 @@ describe("useEventRegistration", () => {
       await result.current.submitGender("female" as Gender);
     });
     expect(result.current.state.kind).toBe("error");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 0 — phone gate
+// ---------------------------------------------------------------------------
+describe("useEventRegistration — phone gate", () => {
+  it("register() transitions to phone_required when the server asks for a number", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ status: "phone_required" }));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+
+    expect(result.current.state.kind).toBe("phone_required");
+  });
+
+  it("submitPhone() resends the registration with the phone and lands on registered", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Black Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitPhone("+393331234567", "mario.rossi");
+    });
+
+    const secondCallBody = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(secondCallBody).toMatchObject({
+      email: "user@example.com",
+      phone: "+393331234567",
+      instagram: "mario.rossi",
+    });
+    expect(result.current.state.kind).toBe("registered");
+  });
+
+  it("submitPhone() does nothing when the flow is not waiting for a phone", async () => {
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+
+    await act(async () => {
+      await result.current.submitPhone("+393331234567", undefined);
+    });
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(result.current.state.kind).toBe("idle");
+  });
+
+  it("registerAndSubscribe() sends the phone and instagram to the API", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ status: "pending_confirmation" }));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+
+    await act(async () => {
+      await result.current.registerAndSubscribe(
+        "user@example.com",
+        "Mario",
+        "male" as Gender,
+        "+393331234567",
+        "mario.rossi",
+      );
+    });
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body).toMatchObject({ phone: "+393331234567", instagram: "mario.rossi" });
   });
 });

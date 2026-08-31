@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import type { Gender } from "@/lib/validations";
+import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -13,7 +14,14 @@ interface NoSubscriberDialogProps {
   open: boolean;
   email: string;
   onClose: () => void;
-  onSubmit: (email: string, name: string | undefined, gender: Gender) => void;
+  onSubmit: (
+    email: string,
+    name: string | undefined,
+    gender: Gender,
+    /** E.164, required: this dialog also registers the person for an event. */
+    phone: string,
+    instagram: string | undefined,
+  ) => void;
   submitted?: boolean;
   isSubmitting?: boolean;
 }
@@ -30,8 +38,14 @@ export function NoSubscriberDialog({
   const descId = useId();
   const genderErrorId = useId();
   const consentErrorId = useId();
+  const phoneFieldId = useId();
+  const phoneErrorId = useId();
+  const instagramFieldId = useId();
 
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [contactError, setContactError] = useState<string | null>(null);
   const [selectedGender, setSelectedGender] = useState<Gender | null>(null);
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
@@ -40,7 +54,27 @@ export function NoSubscriberDialog({
   function handleSubmit() {
     setTouched(true);
     if (!selectedGender || !consent) return;
-    onSubmit(email, name.trim() || undefined, selectedGender);
+
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      setContactError(
+        phone.trim() ? "Numero di telefono non valido" : "Inserisci il tuo numero per continuare",
+      );
+      return;
+    }
+
+    let normalizedInstagram: string | undefined;
+    if (instagram.trim()) {
+      const handle = normalizeInstagramHandle(instagram);
+      if (!handle) {
+        setContactError("Handle Instagram non valido");
+        return;
+      }
+      normalizedInstagram = handle;
+    }
+
+    setContactError(null);
+    onSubmit(email, name.trim() || undefined, selectedGender, normalizedPhone, normalizedInstagram);
   }
 
   const showGenderError = touched && !selectedGender;
@@ -116,6 +150,58 @@ export function NoSubscriberDialog({
               placeholder="Il tuo nome"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+            />
+          </div>
+
+          {/* Telefono — required: the list lives on WhatsApp the night of the event */}
+          <div>
+            <label
+              htmlFor={phoneFieldId}
+              className="block font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2"
+            >
+              Telefono <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id={phoneFieldId}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="333 123 4567"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setContactError(null);
+              }}
+              aria-invalid={!!contactError}
+              aria-describedby={contactError ? phoneErrorId : undefined}
+              className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+            />
+            {contactError && (
+              <p id={phoneErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-2">
+                {contactError}
+              </p>
+            )}
+          </div>
+
+          {/* Instagram — optional */}
+          <div>
+            <label
+              htmlFor={instagramFieldId}
+              className="block font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2"
+            >
+              Instagram <span className="text-bs-cream/30">(opzionale)</span>
+            </label>
+            <input
+              id={instagramFieldId}
+              type="text"
+              autoComplete="off"
+              placeholder="@iltuonome"
+              value={instagram}
+              onChange={(e) => {
+                setInstagram(e.target.value);
+                setContactError(null);
+              }}
               className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
             />
           </div>

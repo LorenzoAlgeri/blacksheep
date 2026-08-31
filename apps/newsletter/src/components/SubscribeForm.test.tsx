@@ -224,3 +224,62 @@ describe("SubscribeForm", () => {
     });
   });
 });
+
+describe("SubscribeForm — optional contact fields", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  async function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByPlaceholderText("La tua email"), "test@example.com");
+    await user.type(screen.getByPlaceholderText(/ripeti/i), "test@example.com");
+    await user.click(screen.getByRole("radio", { name: /Donna/i }));
+  }
+
+  it("renders the phone and instagram inputs as optional", () => {
+    render(<SubscribeForm />);
+    expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/instagram/i)).toBeInTheDocument();
+  });
+
+  it("subscribes with both fields left empty", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    const user = userEvent.setup();
+    render(<SubscribeForm />);
+
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.phone).toBeUndefined();
+    expect(body.instagram).toBeUndefined();
+  });
+
+  it("sends the phone and instagram normalized", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    const user = userEvent.setup();
+    render(<SubscribeForm />);
+
+    await fillRequiredFields(user);
+    await user.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    await user.type(screen.getByLabelText(/instagram/i), "@Lorenzo.Algerii");
+    await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.phone).toBe("+393331234567");
+    expect(body.instagram).toBe("lorenzo.algerii");
+  });
+
+  it("blocks the submit when the phone cannot be a number", async () => {
+    const user = userEvent.setup();
+    render(<SubscribeForm />);
+
+    await fillRequiredFields(user);
+    await user.type(screen.getByLabelText(/telefono/i), "123");
+    await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});

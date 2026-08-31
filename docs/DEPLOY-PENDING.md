@@ -1,0 +1,64 @@
+# Azioni manuali in sospeso per il prossimo deploy
+
+> **Per Claude:** questo file elenca tutto ciò che NON si applica da solo con un `git push`.
+> Ogni volta che scrivi una migration, aggiungi una env var, cambi un DNS o tocchi una
+> configurazione esterna, aggiungi qui la riga corrispondente NELLO STESSO COMMIT.
+> Quando Lorenzo dice "sto per andare in produzione", leggi questo file e guidalo riga per riga.
+> Le righe spuntate restano come storico: si spuntano solo dopo che Lorenzo conferma di averle eseguite.
+>
+> Contesto: la produzione **non** si deploya da GitHub. Si deploya a mano da locale con la
+> Vercel CLI (che al 2026-08-30 non risulta installata su questa macchina: `npm i -g vercel`).
+> Il branch di lavoro è `feat/blacksheep-list`.
+
+Aggiornato: 2026-08-30.
+
+---
+
+## 1. Migrazioni database (Supabase prod, SQL editor)
+
+Da eseguire **prima** del deploy del codice: il codice nuovo scrive su colonne che devono già esistere.
+
+- [ ] `apps/newsletter/supabase/migrations/20260830000000_subscriber_contact_fields.sql`
+      — aggiunge `subscribers.phone` e `subscribers.instagram_handle` (nullable, con CHECK sul
+      formato e indici parziali). Idempotente: rieseguirla non fa danni.
+      Rollback documentale: `.rollback_20260830000000_subscriber_contact_fields.sql`
+      (attenzione: droppare le colonne cancella i numeri già raccolti).
+
+**Verifica dopo l'esecuzione:**
+
+```sql
+select column_name, is_nullable from information_schema.columns
+where table_name = 'subscribers' and column_name in ('phone','instagram_handle');
+```
+
+Devono comparire due righe, entrambe `YES`.
+
+## 2. Variabili d'ambiente (Vercel → progetto newsletter)
+
+- [ ] Nessuna nuova variabile richiesta dal lavoro di Fase 0 finora.
+
+## 3. DNS / servizi esterni
+
+- [ ] (Fase 0, non ancora implementato) Sottodominio `mail.blacksheep.community` su Resend:
+      creare il dominio, copiare i record SPF/DKIM/DMARC nel DNS, attendere la verifica,
+      poi aggiornare `RESEND_FROM_EMAIL` su Vercel.
+
+## 4. Ordine di esecuzione del deploy
+
+1. Migrazioni della sezione 1, una alla volta, verificando ognuna.
+2. `npm run build && npx tsc --noEmit && npm run lint` in locale: devono passare tutti.
+3. Deploy: `vercel deploy --prod` dalla root del monorepo (CLI da installare se manca).
+4. Verifica post-deploy della sezione 5.
+
+## 5. Verifica post-deploy
+
+- [ ] Iscrizione dalla landing **senza** telefono → arriva l'email di conferma.
+- [ ] Iscrizione dalla landing **con** telefono e handle IG → in `subscribers` il numero è
+      salvato in formato `+39...` e l'handle è minuscolo senza `@`.
+- [ ] Registrazione a un evento da parte di un iscritto storico senza numero → viene chiesto
+      il telefono una volta sola; alla seconda registrazione non lo richiede più.
+- [ ] Export XLSX di un evento: colonne Telefono e Instagram popolate.
+
+## 6. Storico (già eseguito in produzione)
+
+Nessuna voce: la produzione è ferma alla versione precedente a Fase 0.

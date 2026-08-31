@@ -46,3 +46,24 @@ describe("EventRegisteredPage", () => {
     expect(screen.getByText(/spostato/i)).toBeDefined();
   });
 });
+
+describe("EventRegisteredPage — phone gate", () => {
+  async function renderWithParams(params: Record<string, string>) {
+    const jsx = await EventRegisteredPage({ searchParams: Promise.resolve(params) });
+    render(jsx);
+  }
+
+  it("shows the phone field for status=phone_required with token and slug", async () => {
+    await renderWithParams({
+      status: "phone_required",
+      token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      event_slug: "monday-club-night",
+    });
+    expect(screen.getByLabelText(/telefono/i)).toBeDefined();
+  });
+
+  it("falls back to the error copy when token or slug are missing", async () => {
+    await renderWithParams({ status: "phone_required" });
+    expect(screen.getByRole("heading", { name: /QUALCOSA È ANDATO STORTO/i })).toBeDefined();
+  });
+});

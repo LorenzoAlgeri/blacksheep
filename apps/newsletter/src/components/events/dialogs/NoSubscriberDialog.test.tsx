@@ -61,21 +61,78 @@ describe("NoSubscriberDialog — form state", () => {
       <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={onSubmit} />,
     );
     await userEvent.type(screen.getByLabelText(/Nome/i), "Mario");
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "333 123 4567");
     fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
-    expect(onSubmit).toHaveBeenCalledWith("user@example.com", "Mario", "female");
+    expect(onSubmit).toHaveBeenCalledWith(
+      "user@example.com",
+      "Mario",
+      "female",
+      "+393331234567",
+      undefined,
+    );
   });
 
-  it("sends undefined name when field is empty", () => {
+  it("sends undefined name when field is empty", async () => {
     const onSubmit = vi.fn();
     render(
       <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={onSubmit} />,
     );
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "3331234567");
     fireEvent.click(screen.getByRole("radio", { name: /Uomo/i }));
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
-    expect(onSubmit).toHaveBeenCalledWith("user@example.com", undefined, "male");
+    expect(onSubmit).toHaveBeenCalledWith(
+      "user@example.com",
+      undefined,
+      "male",
+      "+393331234567",
+      undefined,
+    );
+  });
+
+  it("does not call onSubmit without a phone number", () => {
+    const onSubmit = vi.fn();
+    render(
+      <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={onSubmit} />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a phone number that cannot be one", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={onSubmit} />,
+    );
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "123");
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText(/numero di telefono non valido/i)).toBeInTheDocument();
+  });
+
+  it("passes the normalized instagram handle when given", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={onSubmit} />,
+    );
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "3331234567");
+    await userEvent.type(screen.getByLabelText(/Instagram/i), "@Mario.Rossi");
+    fireEvent.click(screen.getByRole("radio", { name: /Uomo/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      "user@example.com",
+      undefined,
+      "male",
+      "+393331234567",
+      "mario.rossi",
+    );
   });
 
   it("does not call onSubmit without consent", () => {

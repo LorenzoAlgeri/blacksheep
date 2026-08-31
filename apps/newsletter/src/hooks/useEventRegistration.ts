@@ -13,14 +13,23 @@ type RegistrationState =
   | { kind: "no_subscriber" }
   | { kind: "pending_confirmation" }
   | { kind: "gender_required"; email: string; emailConfirmation: string }
+  | { kind: "phone_required"; email: string; emailConfirmation: string }
   | { kind: "error"; message: string };
 
 interface UseEventRegistrationReturn {
   state: RegistrationState;
   isSubmitting: boolean;
   register: (email: string, emailConfirmation: string) => Promise<void>;
-  registerAndSubscribe: (email: string, name: string | undefined, gender: Gender) => Promise<void>;
+  registerAndSubscribe: (
+    email: string,
+    name: string | undefined,
+    gender: Gender,
+    phone: string,
+    instagram: string | undefined,
+  ) => Promise<void>;
   submitGender: (gender: Gender) => Promise<void>;
+  /** Answers a `phone_required` response by replaying the registration with the number. */
+  submitPhone: (phone: string, instagram: string | undefined) => Promise<void>;
   dismiss: () => void;
 }
 
@@ -73,6 +82,9 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
           case "gender_required":
             setState({ kind: "gender_required", email, emailConfirmation });
             break;
+          case "phone_required":
+            setState({ kind: "phone_required", email, emailConfirmation });
+            break;
           default:
             setState({ kind: "error", message: "Risposta non riconosciuta." });
         }
@@ -84,6 +96,57 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
       }
     },
     [eventId, state.kind],
+  );
+
+  const submitPhone = useCallback(
+    async (phone: string, instagram: string | undefined) => {
+      if (state.kind !== "phone_required") return;
+
+      const { email, emailConfirmation } = state;
+      setState({ kind: "submitting" });
+      try {
+        const res = await fetch(`${basePath}/api/events/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventId, email, emailConfirmation, phone, instagram }),
+        });
+
+        const json = await res.json();
+
+        if (!res.ok) {
+          setState({
+            kind: "error",
+            message: json.error ?? "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
+          });
+          return;
+        }
+
+        switch (json.status) {
+          case "registered":
+            setState({
+              kind: "registered",
+              eventTitle: json.eventTitle,
+              eventDate: json.eventDate,
+            });
+            break;
+          case "already_registered":
+            setState({
+              kind: "already_registered",
+              eventTitle: json.eventTitle,
+              eventDate: json.eventDate,
+            });
+            break;
+          default:
+            setState({ kind: "error", message: "Risposta non riconosciuta." });
+        }
+      } catch {
+        setState({
+          kind: "error",
+          message: "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
+        });
+      }
+    },
+    [eventId, state],
   );
 
   const submitGender = useCallback(
@@ -138,7 +201,13 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
   );
 
   const registerAndSubscribe = useCallback(
-    async (email: string, name: string | undefined, gender: Gender) => {
+    async (
+      email: string,
+      name: string | undefined,
+      gender: Gender,
+      phone: string,
+      instagram: string | undefined,
+    ) => {
       if (state.kind === "submitting") return;
 
       setState({ kind: "submitting" });
@@ -146,7 +215,15 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
         const res = await fetch(`${basePath}/api/events/register-and-subscribe`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ eventId, email, name, gender, consentVersion: "v1.0" }),
+          body: JSON.stringify({
+            eventId,
+            email,
+            name,
+            gender,
+            phone,
+            instagram,
+            consentVersion: "v1.0",
+          }),
         });
 
         const json = await res.json();
@@ -206,6 +283,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
     register,
     registerAndSubscribe,
     submitGender,
+    submitPhone,
     dismiss,
   };
 }

@@ -130,7 +130,8 @@ describe("EventRegistrationFlow", () => {
       ).toBeInTheDocument();
     });
 
-    // Fill out the inline form
+    // Fill out the inline form — the phone is required since Fase 0
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "333 123 4567");
     fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
@@ -152,6 +153,43 @@ describe("EventRegistrationFlow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Scrivici/i }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /SCRIVICI/i })).toBeInTheDocument();
+    });
+  });
+});
+
+describe("EventRegistrationFlow — phone gate", () => {
+  it("shows PhoneRequiredDialog on 'phone_required' response", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ status: "phone_required" }));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument();
+    });
+  });
+
+  it("completes the registration once the phone is supplied", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => {
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+      expect(body.phone).toBe("+393331234567");
     });
   });
 });

@@ -290,6 +290,34 @@ body:has(.admin-layout) .hero-blur {
   pointer-events: none;
 }
 
+/* Landing hero: the veil is sized by content instead of by the viewport.
+ * .hero-shell spans the full page width (the inner .page-column is capped at
+ * 480px and clips horizontally, so the veil cannot live inside it) and is
+ * exactly as tall as the hero, however many fields the form grows to.
+ * Where this shell exists, the viewport-sized .hero-blur from the layout is
+ * redundant and would cut a hard edge across the content. */
+.hero-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+}
+
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+body:has(.hero-shell) .hero-blur {
+  display: none;
+}
+
 .content-zoom {
 }
 
