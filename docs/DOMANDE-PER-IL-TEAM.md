@@ -30,6 +30,9 @@ tecniche.
 
 - [ ] Chi controlla le persone all'ingresso: uno di voi, il personale del locale, i PR?
 - [ ] Con che telefono? Ne serve uno con la fotocamera libera per tutta la sera.
+- [ ] **Android o iPhone?** Serve saperlo: oggi la lettura automatica del QR funziona su Chrome
+      per Android. Se alla porta c'e' un iPhone dobbiamo aggiungere un pezzo (mezza giornata di
+      lavoro), altrimenti si digita il codice a mano.
 - [ ] Chi arriva senza il codice (batteria scarica, non l'ha ricevuto) va comunque fatto entrare
       cercandolo per nome? (noi lo prevediamo, ma decidete voi la regola)
 - [ ] Una persona in lista può portare accompagnatori? Se sì, quanti, e devono essere in lista anche
