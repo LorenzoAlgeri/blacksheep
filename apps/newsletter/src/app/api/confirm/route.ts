@@ -124,7 +124,12 @@ export async function GET(request: NextRequest) {
     console.error("[CONFIRM] Intent processing error:", err);
   }
 
-  const redirectUrl = anyEventProcessed ? "/newsletter/confirm?event=true" : "/newsletter/confirm";
+  // The token travels on to the confirm page so it can offer the optional
+  // phone/Instagram step. It is the same token that was already in the URL the
+  // person just clicked — no new exposure.
+  const confirmParams = new URLSearchParams({ token });
+  if (anyEventProcessed) confirmParams.set("event", "true");
+  const redirectUrl = `/newsletter/confirm?${confirmParams.toString()}`;
 
   return Response.redirect(new URL(redirectUrl, request.url));
 }

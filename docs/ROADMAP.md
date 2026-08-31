@@ -44,8 +44,7 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"
 - [ ] Blocco "cosa ottieni" sopra il form — **bloccato**: servono i tre fatti dai soci
       (sezione 1 di docs/DOMANDE-PER-IL-TEAM.md). Senza, si scriverebbero promesse non mantenute
-- [ ] Completamento profilo dopo la conferma: chiedere telefono e IG nella pagina di conferma,
-      quando la persona ha appena cliccato per te
+- [x] Completamento profilo dopo la conferma: la pagina di conferma chiede telefono e IG, senza obbligo
 
 ## Fase 1 — QR check-in end-to-end (4–6 gg)
 

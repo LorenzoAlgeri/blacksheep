@@ -6,6 +6,7 @@ const { state } = vi.hoisted(() => ({
   state: {
     registrationResponse: { data: null as unknown, error: null as unknown },
     attendanceResponse: { data: null as unknown, error: null as unknown },
+    attendanceFilters: [] as [string, unknown][],
     notFoundCalls: 0,
   },
 }));
@@ -25,7 +26,10 @@ vi.mock("@/lib/supabase", () => {
   };
   const attendanceBuilder = {
     select: vi.fn(() => attendanceBuilder),
-    eq: vi.fn(() => attendanceBuilder),
+    eq: vi.fn((column: string, value: unknown) => {
+      state.attendanceFilters.push([column, value]);
+      return attendanceBuilder;
+    }),
     maybeSingle: vi.fn(() => Promise.resolve(state.attendanceResponse)),
   };
   return {
@@ -53,11 +57,13 @@ beforeEach(async () => {
   process.env.BLACKSHEEP_LIST_ENABLED = "true";
   process.env.QR_SIGNING_SECRET = SECRET;
   state.notFoundCalls = 0;
+  state.attendanceFilters = [];
   state.registrationResponse = {
     data: {
       id: REG_ID,
       subscriber_id: "sub-1",
       event: {
+        id: "evt-1",
         title: "Monday Night",
         event_date: "2026-09-14T21:00:00.000Z",
         venue: "11 Clubroom",
@@ -122,5 +128,18 @@ describe("PassPage", () => {
     process.env.BLACKSHEEP_LIST_ENABLED = "false";
     await expect(renderPass(signCheckinToken(REG_ID, SECRET))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(state.notFoundCalls).toBe(1);
+  });
+});
+
+describe("PassPage — attendance is per event", () => {
+  it("does not call a guest 'already inside' because of a different night", async () => {
+    // The guest came to a previous event; this pass is for another one.
+    state.attendanceResponse = { data: { attended_at: "2026-08-10T23:00:00.000Z" }, error: null };
+
+    await renderPass(signCheckinToken(REG_ID, SECRET));
+
+    const columns = state.attendanceFilters.map(([column]) => column);
+    expect(columns).toContain("event_id");
+    expect(columns).toContain("subscriber_id");
   });
 });

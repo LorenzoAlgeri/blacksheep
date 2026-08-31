@@ -1,12 +1,13 @@
 import Image from "next/image";
 import { ConfirmMotion } from "@/components/ConfirmMotion";
+import { CompleteProfile } from "@/components/CompleteProfile";
 
 export default async function ConfirmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ already?: string; event?: string }>;
+  searchParams: Promise<{ already?: string; event?: string; token?: string }>;
 }) {
-  const { already, event: hasEvent } = await searchParams;
+  const { already, event: hasEvent, token } = await searchParams;
 
   const mainSiteUrl = process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? "/";
 
@@ -60,6 +61,10 @@ export default async function ConfirmPage({
             Sei anche in lista per l&apos;evento!
           </p>
         )}
+
+        {/* Optional contact step — only for a fresh confirmation, and only when
+            the token came through: nothing here is required. */}
+        {token && !already && <CompleteProfile token={token} />}
 
         {/* Back link */}
         <a

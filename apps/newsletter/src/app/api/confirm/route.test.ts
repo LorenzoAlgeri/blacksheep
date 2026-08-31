@@ -245,7 +245,11 @@ describe("GET /api/confirm", () => {
     expect(state.registrationInsertCalls).toHaveLength(1);
     expect(state.sendCalls).toHaveLength(1);
     expect(state.intentsDeleteCalled).toBe(true);
-    expect(locationOf(res)).toContain("/newsletter/confirm?event=true");
+    // The confirm page now also receives the token, so it can offer the
+    // optional phone/Instagram step.
+    expect(locationOf(res)).toContain("/newsletter/confirm?");
+    expect(locationOf(res)).toContain("event=true");
+    expect(locationOf(res)).toContain("token=");
   });
 
   it("skips intents for archived/unpublished events", async () => {

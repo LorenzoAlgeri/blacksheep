@@ -42,20 +42,23 @@ async function loadPass(token: string): Promise<PassState> {
 
   const { data: registration } = await supabase
     .from("list_event_registrations")
-    .select("id, subscriber_id, event:list_events(title, event_date, venue)")
+    .select("id, subscriber_id, event:list_events(id, title, event_date, venue)")
     .eq("id", verified.registrationId)
     .maybeSingle();
 
   const row = registration as unknown as {
     subscriber_id: string;
-    event: { title: string; event_date: string; venue: string } | null;
+    event: { id: string; title: string; event_date: string; venue: string } | null;
   } | null;
 
   if (!row?.event) return { kind: "invalid" };
 
+  // Scoped to this event on purpose: a guest who came last month must not see
+  // tonight's pass reported as already used.
   const { data: attendance } = await supabase
     .from("event_attendance")
     .select("attended_at")
+    .eq("event_id", row.event.id)
     .eq("subscriber_id", row.subscriber_id)
     .maybeSingle();
 

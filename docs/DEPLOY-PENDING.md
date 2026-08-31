@@ -82,6 +82,8 @@ nella dashboard dopo il deploy:
       il telefono una volta sola; alla seconda registrazione non lo richiede più.
 - [ ] Export XLSX di un evento: colonne Telefono e Instagram popolate.
 - [ ] Pagina privacy: elenca telefono, Instagram, genere e la regola dei 14 giorni.
+- [ ] Conferma iscrizione: dopo il click sul link della mail compare il passo facoltativo
+      "vuoi lasciarci un numero?" e, salvando, il dato finisce sull'iscritto.
 - [ ] Registrazione a un evento di prova: l'email contiene il bottone "Scarica il pass" e il PDF
       si apre con il QR leggibile dal telefono.
 - [ ] Scanner: aprire /admin/events/<id>/scan da Chrome su Android, toccare "Aggiorna la lista",
