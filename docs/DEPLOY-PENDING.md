@@ -88,6 +88,11 @@ nella dashboard dopo il deploy:
       inquadrare il pass di prova -> "ENTRA"; inquadrarlo di nuovo -> "GIA' ENTRATO".
 - [ ] Prova offline: modalita' aereo, due scansioni, poi rete -> il contatore "da sincronizzare"
       torna a zero e le presenze compaiono nella pagina registrazioni.
+- [ ] **La prova dello scanner va fatta sul sito deployato, non su localhost**: Safari e Chrome
+      danno la fotocamera solo su HTTPS.
+- [ ] Inquadrare il pass con la fotocamera normale del telefono: il link deve aprire la pagina
+      "IL TUO PASS" e NON un indirizzo con /newsletter/newsletter ripetuto. Se succede, la
+      variabile NEXT_PUBLIC_SITE_URL su Vercel contiene gia' /newsletter e va corretta.
 
 ## 6. Storico (già eseguito in produzione)
 

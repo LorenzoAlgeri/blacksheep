@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-31 (Fase 1: pass e scanner fatti; restano pagina /pass, prova sul campo e wallet).
+> Aggiornato per l'ultima volta: 2026-08-31 (Fase 1 completa lato codice: pass, scanner iPhone+Android, pagina /pass. Resta la prova sul campo).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -39,11 +39,19 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 
 **Stato 2026-08-31:** back-end e UI completi e verdi (767 test, tsc pulito, build ok). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Il telefono e' chiesto una volta sola su tutti e tre i percorsi (form evento, dialog non-iscritto, click-da-email). Sunset policy e privacy fatte. Resta solo il sottodominio `mail.`, che e' configurazione DNS/Resend, non codice — vedi docs/DEPLOY-PENDING.md.
 
+## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
+
+- [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"
+- [ ] Blocco "cosa ottieni" sopra il form — **bloccato**: servono i tre fatti dai soci
+      (sezione 1 di docs/DOMANDE-PER-IL-TEAM.md). Senza, si scriverebbero promesse non mantenute
+- [ ] Completamento profilo dopo la conferma: chiedere telefono e IG nella pagina di conferma,
+      quando la persona ha appena cliccato per te
+
 ## Fase 1 — QR check-in end-to-end (4–6 gg)
 
 - [x] Token firmato HMAC per registrazione (segreto in env, mai UUID nudo) — `src/lib/qr-token.ts`
 - [x] Generazione QR + pass PDF alla registrazione, linkato nell'email — `src/lib/event-pass.ts`, `/api/events/pass`
-- [ ] Pagina `/pass/[token]`: cosa vede chi inquadra il proprio QR con la fotocamera del telefono
+- [x] Pagina `/pass/[token]`: rassicura chi inquadra il proprio QR, senza mostrare il nome e senza registrare nulla
 - [x] Scanner nell'admin (`/admin/events/[id]/scan`): fotocamera via BarcodeDetector, lista scaricata sul telefono, decisione **offline**, coda su localStorage e invio automatico al ritorno della rete
 - [x] Anti-passback: secondo scan dello stesso token → "già entrato", con orario del primo ingresso
 - [x] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
@@ -57,7 +65,9 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 ## Fase 2 — Segmentazione (3–4 gg)
 
 - [ ] Eseguire il piano già scritto: `docs/plans/2026-04-26-segmentation-and-tagging.md` (tabelle `tags` + `subscriber_tags`, search bar, `audience_filter` sulle campagne)
-- [ ] `capacity` che blocca davvero le registrazioni (oggi è solo decorativa) + lista d'attesa
+- [x] `capacity` che blocca davvero le registrazioni su entrambi i percorsi di iscrizione
+- [ ] Lista d'attesa quando la capienza e' esaurita (oggi si legge solo "lista piena")
+- [ ] Capienza e intent pendenti: chi conferma l'email dopo che la lista si e' riempita entra comunque (il controllo e' al momento della richiesta, non della conferma)
 - [ ] Segmenti derivati dalle presenze, non dalle aperture: "sempre presente", "una volta 6 mesi fa", "iscritto mai venuto"
 
 ## Fase 3 — Il drop (2 gg)

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { basePath } from "@/lib/base-path";
 import { buildGuestIndex, matchScan, type GuestEntry, type ScanResult } from "@/lib/checkin-scan";
+import { createQrDetector } from "@/lib/qr-reader";
 import {
   dropSyncedScans,
   enqueueScan,
@@ -19,9 +20,10 @@ import {
  * queue up until the phone finds signal again. Nothing here waits on a request
  * before telling the person at the door whether to let the guest in.
  *
- * Camera scanning uses the browser's BarcodeDetector (Chrome on Android at the
- * door). Where it is missing there is always the manual field: at 2am a code
- * typed by hand beats an app that cannot help.
+ * The QR reader picks itself per browser (see lib/qr-reader): native on Android,
+ * bundled decoder on iPhone. The manual field stays anyway — at 2am, with a
+ * cracked screen or a denied permission, a code typed by hand beats an app that
+ * cannot help.
  */
 
 type Props = {
@@ -33,10 +35,6 @@ type ScanFeedback = {
   status: ScanResult["status"];
   name: string | null;
   attendedAt: string | null;
-};
-
-type BarcodeDetectorLike = {
-  detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>;
 };
 
 const storageKey = (eventId: string, kind: "list" | "queue" | "in") => `bs.door.${eventId}.${kind}`;
@@ -178,23 +176,19 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
   );
 
   useEffect(() => {
-    const DetectorCtor = (
-      window as unknown as {
-        BarcodeDetector?: new (options?: unknown) => BarcodeDetectorLike;
-      }
-    ).BarcodeDetector;
-
-    if (!DetectorCtor) {
-      setCameraError("Questo browser non legge i QR: usa Chrome su Android, o digita il codice.");
-      return;
-    }
-
     let stream: MediaStream | null = null;
     let frame = 0;
     let stopped = false;
-    const detector = new DetectorCtor({ formats: ["qr_code"] });
 
     async function start() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError("Fotocamera non disponibile: digita il codice qui sotto.");
+        return;
+      }
+
+      // The reader picks itself: native on Android, bundled decoder on iPhone.
+      const detector = await createQrDetector();
+
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "environment" },
@@ -207,17 +201,17 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
 
         const tick = async () => {
           if (stopped || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (codes[0]?.rawValue) handleScan(codes[0].rawValue);
-          } catch {
-            // A frame that cannot be decoded is normal; keep looking.
-          }
+          const value = await detector.detect(videoRef.current);
+          if (value) handleScan(value);
           frame = requestAnimationFrame(() => void tick());
         };
         frame = requestAnimationFrame(() => void tick());
       } catch {
-        setCameraError("Fotocamera non disponibile: digita il codice qui sotto.");
+        // Permission denied, camera busy, or a page served over plain HTTP —
+        // Safari refuses the camera outside HTTPS.
+        setCameraError(
+          "Fotocamera non disponibile: controlla i permessi del browser, oppure digita il codice qui sotto.",
+        );
       }
     }
 

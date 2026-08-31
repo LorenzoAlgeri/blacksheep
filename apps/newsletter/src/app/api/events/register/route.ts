@@ -68,7 +68,9 @@ export async function POST(request: NextRequest) {
   // 1. Lookup the event — must exist and be published
   const { data: event, error: eventError } = await supabase
     .from("list_events")
-    .select("id, slug, title, event_date, venue, description, status, registration_deadline")
+    .select(
+      "id, slug, title, event_date, venue, description, status, registration_deadline, capacity",
+    )
     .eq("id", eventId)
     .single();
 
@@ -78,6 +80,26 @@ export async function POST(request: NextRequest) {
 
   if (event.registration_deadline && new Date(event.registration_deadline) < new Date()) {
     return Response.json({ error: "Iscrizioni chiuse" }, { status: 403 });
+  }
+
+  // 1b. Capacity. NULL means an open list. The count is read just before the
+  //     insert: two people registering in the same instant can still both get
+  //     in, which at a door with a soft cap is preferable to refusing someone
+  //     who was in time.
+  if (typeof event.capacity === "number") {
+    const { count, error: countError } = await supabase
+      .from("list_event_registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", event.id);
+
+    if (countError) {
+      console.error("[EVENTS_REGISTER] Capacity count error:", countError.message);
+      return Response.json({ error: "Errore interno." }, { status: 500 });
+    }
+
+    if ((count ?? 0) >= event.capacity) {
+      return Response.json({ error: "La lista per questa data è piena." }, { status: 403 });
+    }
   }
 
   // 2. Lookup the subscriber by lowercase email

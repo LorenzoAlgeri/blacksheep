@@ -16,6 +16,7 @@ const { state } = vi.hoisted(() => ({
     upsertResponse: { data: null as unknown, error: null as unknown },
     intentInsertResponse: { error: null as unknown },
     registrationInsertResponse: { error: null as unknown },
+    registrationCountResponse: { count: 0 as number | null, error: null as unknown },
     siteConfigResponse: { data: null as unknown, error: null as unknown },
     sendResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
@@ -58,8 +59,13 @@ vi.mock("@/lib/supabase", () => {
   const intentInsertBuilder = {
     insert: vi.fn(() => Promise.resolve(state.intentInsertResponse)),
   };
+  const registrationCountBuilder = {
+    select: vi.fn(() => registrationCountBuilder),
+    eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
+  };
   const registrationInsertBuilder = {
     insert: vi.fn(() => Promise.resolve(state.registrationInsertResponse)),
+    select: vi.fn(() => registrationCountBuilder),
   };
   const siteConfigBuilder = {
     select: vi.fn(() => siteConfigBuilder),
@@ -104,6 +110,7 @@ beforeEach(async () => {
   state.upsertResponse = { data: null, error: null };
   state.intentInsertResponse = { error: null };
   state.registrationInsertResponse = { error: null };
+  state.registrationCountResponse = { count: 0, error: null };
   state.siteConfigResponse = {
     data: { tagline: "EVERY MONDAY", venue: "11 Clubroom" },
     error: null,
@@ -409,5 +416,29 @@ describe("POST /api/events/register-and-subscribe — phone requirement", () => 
 
     const wrotePhone = state.updatePayloads.some((p) => "phone" in p);
     expect(wrotePhone).toBe(false);
+  });
+});
+
+describe("POST /api/events/register-and-subscribe — capacity", () => {
+  it("turns down a new signup when the list is already full", async () => {
+    state.eventResponse = { data: { ...validEvent, capacity: 50 }, error: null };
+    state.registrationCountResponse = { count: 50, error: null };
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.error).toMatch(/piena|esaurit/i);
+  });
+
+  it("accepts the signup while there is room", async () => {
+    state.eventResponse = { data: { ...validEvent, capacity: 50 }, error: null };
+    state.registrationCountResponse = { count: 10, error: null };
+    state.upsertResponse = { data: { id: "sub-1", token: "tok-1" }, error: null };
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(json.status).toBe("pending_confirmation");
   });
 });

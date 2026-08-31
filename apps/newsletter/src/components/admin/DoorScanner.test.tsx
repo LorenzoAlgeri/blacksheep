@@ -174,3 +174,17 @@ describe("DoorScanner", () => {
     expect(await screen.findByText(/2 in lista/i)).toBeInTheDocument();
   });
 });
+
+describe("DoorScanner — camera on any phone", () => {
+  it("does not tell the door staff to change browser: the fallback reader ships with the app", async () => {
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByLabelText(/codice/i)).toBeInTheDocument());
+    expect(screen.queryByText(/Chrome/i)).not.toBeInTheDocument();
+  });
+
+  it("explains itself when the camera is unavailable, and keeps the manual field usable", async () => {
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    expect(await screen.findByText(/fotocamera/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/codice/i)).toBeInTheDocument();
+  });
+});

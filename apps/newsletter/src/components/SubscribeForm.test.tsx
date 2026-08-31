@@ -283,3 +283,13 @@ describe("SubscribeForm — optional contact fields", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("SubscribeForm — why the optional fields are worth filling", () => {
+  it("explains what the phone number is for, right under the field", () => {
+    render(<SubscribeForm />);
+    const phone = screen.getByLabelText(/telefono/i);
+    const hintId = phone.getAttribute("aria-describedby");
+    expect(hintId).toBeTruthy();
+    expect(document.getElementById(hintId!)?.textContent).toMatch(/sera|serata|ultimo momento/i);
+  });
+});

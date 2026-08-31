@@ -53,6 +53,7 @@ export function SubscribeForm() {
   const genderErrorId = useId();
   const phoneFieldId = useId();
   const phoneErrorId = useId();
+  const phoneHintId = useId();
   const instagramFieldId = useId();
   const instagramErrorId = useId();
 
@@ -282,7 +283,9 @@ export function SubscribeForm() {
           autoComplete="tel"
           placeholder="Telefono (opzionale)"
           aria-invalid={!!errors.phone}
-          aria-describedby={errors.phone ? phoneErrorId : undefined}
+          // The hint stays announced even while an error is showing: it is the
+          // reason someone types a number they would otherwise skip.
+          aria-describedby={errors.phone ? `${phoneErrorId} ${phoneHintId}` : phoneHintId}
           className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
           {...register("phone")}
         />
@@ -291,6 +294,9 @@ export function SubscribeForm() {
             {errors.phone.message}
           </p>
         )}
+        <p id={phoneHintId} className="font-body text-[10px] text-bs-cream/40 mt-1">
+          Serve solo per avvisarti se cambia qualcosa la sera stessa.
+        </p>
       </div>
 
       <div data-motion="input">

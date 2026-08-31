@@ -74,7 +74,9 @@ export async function POST(request: NextRequest) {
   // 7. Lookup event — must exist, be published, and deadline not passed
   const { data: event, error: eventError } = await supabase
     .from("list_events")
-    .select("id, slug, title, event_date, venue, description, status, registration_deadline")
+    .select(
+      "id, slug, title, event_date, venue, description, status, registration_deadline, capacity",
+    )
     .eq("id", eventId)
     .single();
 
@@ -84,6 +86,25 @@ export async function POST(request: NextRequest) {
 
   if (event.registration_deadline && new Date(event.registration_deadline) < new Date()) {
     return Response.json({ error: "Iscrizioni chiuse" }, { status: 403 });
+  }
+
+  // 7b. Capacity, same rule as /api/events/register: NULL means open list.
+  //     Checked before creating a pending subscriber, so nobody is asked to
+  //     confirm an email for a list they cannot get into.
+  if (typeof event.capacity === "number") {
+    const { count, error: countError } = await supabase
+      .from("list_event_registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", event.id);
+
+    if (countError) {
+      console.error("[REGISTER_AND_SUBSCRIBE] Capacity count error:", countError.message);
+      return Response.json({ error: "Errore interno." }, { status: 500 });
+    }
+
+    if ((count ?? 0) >= event.capacity) {
+      return Response.json({ error: "La lista per questa data è piena." }, { status: 403 });
+    }
   }
 
   // 8. Lookup subscriber by lowercase email

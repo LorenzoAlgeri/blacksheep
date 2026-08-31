@@ -14,6 +14,7 @@ const { state } = vi.hoisted(() => ({
     subscriberResponse: { data: null as unknown, error: null as unknown },
     subscriberUpdateResponse: { error: null as unknown },
     insertResponse: { error: null as unknown },
+    registrationCountResponse: { count: 0 as number | null, error: null as unknown },
     sendResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
     updatePayloads: [] as Record<string, unknown>[],
@@ -38,8 +39,13 @@ vi.mock("@/lib/supabase", () => {
     eq: vi.fn(() => subscriberBuilder),
     maybeSingle: vi.fn(() => Promise.resolve(state.subscriberResponse)),
   };
+  const countBuilder = {
+    select: vi.fn(() => countBuilder),
+    eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
+  };
   const insertBuilder = {
     insert: vi.fn(() => Promise.resolve(state.insertResponse)),
+    select: vi.fn(() => countBuilder),
   };
   return {
     getSupabase: () => ({
@@ -75,6 +81,7 @@ beforeEach(async () => {
   state.subscriberResponse = { data: null, error: null };
   state.subscriberUpdateResponse = { error: null };
   state.insertResponse = { error: null };
+  state.registrationCountResponse = { count: 0, error: null };
   state.sendResponse = { error: null };
   state.sendCalls = [];
   state.updatePayloads = [];
@@ -412,5 +419,55 @@ describe("POST /api/events/register — door pass in the email", () => {
     const sent = state.sendCalls[0] as { html: string };
     expect(sent.html).toContain("/api/events/pass?token=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     expect(sent.html).toContain("event_slug=monday-club-night");
+  });
+});
+
+describe("POST /api/events/register — capacity", () => {
+  const fullEvent = { ...validEvent, capacity: 100 };
+  const confirmedSubscriber = {
+    data: {
+      id: "sub-cap",
+      name: "Mario",
+      status: "confirmed",
+      token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      gender: "male",
+      phone: "+393330000000",
+    },
+    error: null,
+  };
+
+  it("turns down a registration once the list is full", async () => {
+    state.eventResponse = { data: fullEvent, error: null };
+    state.subscriberResponse = confirmedSubscriber;
+    state.registrationCountResponse = { count: 100, error: null };
+
+    const res = await POST(makeRequest(validBody, "7.7.7.1"));
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.error).toMatch(/piena|esaurit/i);
+    expect(state.sendCalls).toHaveLength(0);
+  });
+
+  it("still registers while there is room left", async () => {
+    state.eventResponse = { data: fullEvent, error: null };
+    state.subscriberResponse = confirmedSubscriber;
+    state.registrationCountResponse = { count: 99, error: null };
+
+    const res = await POST(makeRequest(validBody, "7.7.7.2"));
+    const json = await res.json();
+
+    expect(json.status).toBe("registered");
+  });
+
+  it("ignores capacity when the event has none: an open list stays open", async () => {
+    state.eventResponse = { data: { ...validEvent, capacity: null }, error: null };
+    state.subscriberResponse = confirmedSubscriber;
+    state.registrationCountResponse = { count: 5000, error: null };
+
+    const res = await POST(makeRequest(validBody, "7.7.7.3"));
+    const json = await res.json();
+
+    expect(json.status).toBe("registered");
   });
 });
