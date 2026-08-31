@@ -193,6 +193,12 @@ export default async function EventRegistrationsPage({ params, searchParams }: P
         <p className="font-body text-sm text-bs-cream/50">
           {event.title} &mdash; {formatEventDate(event.event_date)}
         </p>
+        <Link
+          href={`/admin/events/${id}/scan`}
+          className="mt-4 inline-flex min-h-[44px] items-center rounded-md bg-bs-cream px-5 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a] hover:opacity-90 transition-opacity"
+        >
+          Ingressi con il QR
+        </Link>
       </div>
 
       <RegistrationsTable

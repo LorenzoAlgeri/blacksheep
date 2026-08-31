@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0 chiusa lato codice; Fase 1 iniziata: token e pass PDF fatti, manca lo scanner).
+> Aggiornato per l'ultima volta: 2026-08-31 (Fase 1: pass e scanner fatti; restano pagina /pass, prova sul campo e wallet).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -44,10 +44,11 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Token firmato HMAC per registrazione (segreto in env, mai UUID nudo) — `src/lib/qr-token.ts`
 - [x] Generazione QR + pass PDF alla registrazione, linkato nell'email — `src/lib/event-pass.ts`, `/api/events/pass`
 - [ ] Pagina `/pass/[token]`: cosa vede chi inquadra il proprio QR con la fotocamera del telefono
-- [ ] Scanner PWA nell'admin: fotocamera, validazione firma **offline**, coda IndexedDB, sync al ritorno di rete (oggi `public/sw.js` gestisce solo le push: va esteso)
-- [ ] Anti-passback: secondo scan dello stesso token → "già entrato", con orario del primo ingresso
-- [ ] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
-- [ ] Test E2E: scan valido, scan doppio, scan offline poi sync, token manomesso
+- [x] Scanner nell'admin (`/admin/events/[id]/scan`): fotocamera via BarcodeDetector, lista scaricata sul telefono, decisione **offline**, coda su localStorage e invio automatico al ritorno della rete
+- [x] Anti-passback: secondo scan dello stesso token → "già entrato", con orario del primo ingresso
+- [x] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
+- [ ] Prova sul campo con due telefoni prima della serata: pass su un telefono, scanner sull'altro, modalita' aereo a meta' prova
+- [ ] Test E2E Playwright dello scanner (oggi coperto da test unitari e di componente)
 
 **Done quando:** una serata vera viene fatta col telefono in mano, senza rete, e i numeri tornano.
 

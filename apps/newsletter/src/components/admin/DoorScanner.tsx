@@ -1,0 +1,324 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { basePath } from "@/lib/base-path";
+import { buildGuestIndex, matchScan, type GuestEntry, type ScanResult } from "@/lib/checkin-scan";
+import {
+  dropSyncedScans,
+  enqueueScan,
+  summarizeQueue,
+  type QueuedScan,
+  type ScanVerdict,
+} from "@/lib/scan-queue";
+
+/**
+ * The door app.
+ *
+ * Built for the worst network in the building: the guest list is downloaded
+ * once and kept on the device, every scan is decided locally, and the entries
+ * queue up until the phone finds signal again. Nothing here waits on a request
+ * before telling the person at the door whether to let the guest in.
+ *
+ * Camera scanning uses the browser's BarcodeDetector (Chrome on Android at the
+ * door). Where it is missing there is always the manual field: at 2am a code
+ * typed by hand beats an app that cannot help.
+ */
+
+type Props = {
+  eventId: string;
+  eventTitle: string;
+};
+
+type ScanFeedback = {
+  status: ScanResult["status"];
+  name: string | null;
+  attendedAt: string | null;
+};
+
+type BarcodeDetectorLike = {
+  detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>;
+};
+
+const storageKey = (eventId: string, kind: "list" | "queue" | "in") => `bs.door.${eventId}.${kind}`;
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // A full or disabled storage must not stop the door: the shift continues
+    // in memory, the queue just does not survive a reload.
+  }
+}
+
+const FEEDBACK_COPY: Record<ScanResult["status"], { label: string; tone: string }> = {
+  ok: { label: "ENTRA", tone: "bg-bs-green/20 border-bs-green text-bs-cream" },
+  already: { label: "GIÀ ENTRATO", tone: "bg-amber-500/20 border-amber-400 text-bs-cream" },
+  unknown: { label: "NON È IN LISTA", tone: "bg-bs-burgundy/25 border-bs-burgundy text-bs-cream" },
+  invalid: {
+    label: "CODICE NON VALIDO",
+    tone: "bg-bs-burgundy/25 border-bs-burgundy text-bs-cream",
+  },
+};
+
+export function DoorScanner({ eventId, eventTitle }: Props) {
+  const manualFieldId = useId();
+
+  const [guests, setGuests] = useState<GuestEntry[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
+  const [scannedNow, setScannedNow] = useState<Set<string>>(() => new Set());
+  const [queue, setQueue] = useState<QueuedScan[]>([]);
+  const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
+  const [manualCode, setManualCode] = useState("");
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const syncingRef = useRef(false);
+
+  const index = useMemo(() => buildGuestIndex(guests), [guests]);
+  const { pending } = summarizeQueue(queue);
+
+  // --- device state -------------------------------------------------------
+  useEffect(() => {
+    setGuests(readStored<GuestEntry[]>(storageKey(eventId, "list"), []));
+    setQueue(readStored<QueuedScan[]>(storageKey(eventId, "queue"), []));
+    setScannedNow(new Set(readStored<string[]>(storageKey(eventId, "in"), [])));
+  }, [eventId]);
+
+  const refreshList = useCallback(async () => {
+    try {
+      const res = await fetch(`${basePath}/api/admin/events/${eventId}/guestlist`);
+      if (!res.ok) throw new Error(String(res.status));
+      const json = (await res.json()) as { guests: GuestEntry[] };
+      setGuests(json.guests);
+      writeStored(storageKey(eventId, "list"), json.guests);
+      setListError(null);
+    } catch {
+      // Offline with a list already on the device is the normal case at 1am.
+      setListError("Lista non aggiornata: sto usando quella salvata sul telefono.");
+    }
+  }, [eventId]);
+
+  useEffect(() => {
+    void refreshList();
+  }, [refreshList]);
+
+  // --- outbox -------------------------------------------------------------
+  const syncQueue = useCallback(
+    async (current: QueuedScan[]) => {
+      if (current.length === 0 || syncingRef.current) return;
+      syncingRef.current = true;
+      try {
+        const res = await fetch(`${basePath}/api/admin/events/${eventId}/checkin`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scans: current }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { results: ScanVerdict[] };
+        setQueue((queued) => {
+          const next = dropSyncedScans(queued, json.results ?? []);
+          writeStored(storageKey(eventId, "queue"), next);
+          return next;
+        });
+      } catch {
+        // Still offline: the queue stays put and the next scan retries.
+      } finally {
+        syncingRef.current = false;
+      }
+    },
+    [eventId],
+  );
+
+  useEffect(() => {
+    if (queue.length === 0) return;
+    void syncQueue(queue);
+  }, [queue, syncQueue]);
+
+  useEffect(() => {
+    const onOnline = () => void syncQueue(queue);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [queue, syncQueue]);
+
+  // --- scanning -----------------------------------------------------------
+  const handleScan = useCallback(
+    (raw: string) => {
+      const result = matchScan(raw, index, scannedNow);
+
+      setFeedback({
+        status: result.status,
+        name: result.guest?.name ?? null,
+        attendedAt: result.status === "already" ? (result.attendedAt ?? null) : null,
+      });
+
+      if (result.status !== "ok") return;
+
+      const scannedAt = new Date().toISOString();
+      setScannedNow((current) => {
+        const next = new Set(current).add(result.guest.registrationId);
+        writeStored(storageKey(eventId, "in"), [...next]);
+        return next;
+      });
+      setQueue((current) => {
+        const next = enqueueScan(current, { token: result.guest.token, scannedAt });
+        writeStored(storageKey(eventId, "queue"), next);
+        return next;
+      });
+    },
+    [eventId, index, scannedNow],
+  );
+
+  useEffect(() => {
+    const DetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (options?: unknown) => BarcodeDetectorLike;
+      }
+    ).BarcodeDetector;
+
+    if (!DetectorCtor) {
+      setCameraError("Questo browser non legge i QR: usa Chrome su Android, o digita il codice.");
+      return;
+    }
+
+    let stream: MediaStream | null = null;
+    let frame = 0;
+    let stopped = false;
+    const detector = new DetectorCtor({ formats: ["qr_code"] });
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        if (stopped) return;
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
+
+        const tick = async () => {
+          if (stopped || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes[0]?.rawValue) handleScan(codes[0].rawValue);
+          } catch {
+            // A frame that cannot be decoded is normal; keep looking.
+          }
+          frame = requestAnimationFrame(() => void tick());
+        };
+        frame = requestAnimationFrame(() => void tick());
+      } catch {
+        setCameraError("Fotocamera non disponibile: digita il codice qui sotto.");
+      }
+    }
+
+    void start();
+
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [handleScan]);
+
+  const insideCount = scannedNow.size;
+  const feedbackCopy = feedback ? FEEDBACK_COPY[feedback.status] : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="font-[family-name:var(--font-brand)] text-lg tracking-wider text-bs-cream">
+          {eventTitle}
+        </h1>
+        <p className="font-body text-xs text-bs-cream/50">
+          {guests.length} in lista · {insideCount} entrati
+          {pending > 0 ? ` · ${pending} da sincronizzare` : ""}
+        </p>
+      </header>
+
+      {listError && (
+        <p className="font-body text-xs text-amber-300" role="alert">
+          {listError}
+        </p>
+      )}
+
+      <div className="relative overflow-hidden rounded-lg border border-bs-cream/15 bg-black/40">
+        <video ref={videoRef} muted playsInline className="h-56 w-full object-cover" />
+        {cameraError && (
+          <p className="absolute inset-0 flex items-center justify-center p-4 text-center font-body text-xs text-bs-cream/60">
+            {cameraError}
+          </p>
+        )}
+      </div>
+
+      <div
+        role="status"
+        aria-live="assertive"
+        className={`rounded-lg border px-4 py-5 text-center transition-colors ${
+          feedbackCopy ? feedbackCopy.tone : "border-bs-cream/10 text-bs-cream/40"
+        }`}
+      >
+        <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider">
+          {feedbackCopy ? feedbackCopy.label : "PRONTO"}
+        </p>
+        {feedback?.name && <p className="mt-1 font-body text-sm">{feedback.name}</p>}
+        {feedback?.attendedAt && (
+          <p className="mt-1 font-body text-xs opacity-70">
+            Entrato alle{" "}
+            {new Date(feedback.attendedAt).toLocaleTimeString("it-IT", {
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: "Europe/Rome",
+            })}
+          </p>
+        )}
+      </div>
+
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!manualCode.trim()) return;
+          handleScan(manualCode);
+          setManualCode("");
+        }}
+      >
+        <label htmlFor={manualFieldId} className="sr-only">
+          Codice del pass
+        </label>
+        <input
+          id={manualFieldId}
+          type="text"
+          autoComplete="off"
+          placeholder="Codice del pass"
+          value={manualCode}
+          onChange={(e) => setManualCode(e.target.value)}
+          className="min-h-[44px] flex-1 rounded-md border border-bs-cream/20 bg-transparent px-3 font-body text-sm text-bs-cream placeholder:text-bs-cream/30 focus:border-bs-cream/50 focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="min-h-[44px] rounded-md bg-bs-cream px-4 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a]"
+        >
+          Controlla
+        </button>
+      </form>
+
+      <button
+        type="button"
+        onClick={() => void refreshList()}
+        className="self-start font-body text-xs text-bs-cream/40 underline hover:text-bs-cream/70"
+      >
+        Aggiorna la lista
+      </button>
+    </div>
+  );
+}

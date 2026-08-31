@@ -84,6 +84,10 @@ nella dashboard dopo il deploy:
 - [ ] Pagina privacy: elenca telefono, Instagram, genere e la regola dei 14 giorni.
 - [ ] Registrazione a un evento di prova: l'email contiene il bottone "Scarica il pass" e il PDF
       si apre con il QR leggibile dal telefono.
+- [ ] Scanner: aprire /admin/events/<id>/scan da Chrome su Android, toccare "Aggiorna la lista",
+      inquadrare il pass di prova -> "ENTRA"; inquadrarlo di nuovo -> "GIA' ENTRATO".
+- [ ] Prova offline: modalita' aereo, due scansioni, poi rete -> il contatore "da sincronizzare"
+      torna a zero e le presenze compaiono nella pagina registrazioni.
 
 ## 6. Storico (già eseguito in produzione)
 
