@@ -132,6 +132,8 @@ La fonte unica di verita' del lavoro da fare e' **[docs/ROADMAP.md](docs/ROADMAP
 <rule>Non proporre lavoro che non sia nella roadmap. Se emerge un'idea nuova, aggiungila alla sezione "Parcheggio" con il motivo, non trasformarla in una fase.</rule>
 <rule>Quando chiudi un task, spunta la casella in docs/ROADMAP.md nello STESSO commit del codice e aggiorna la data in cima al file.</rule>
 <rule>La Fase 6 (multi-tenancy) e' bloccata finche' non sono fatte le 10 conversazioni di validazione prezzo. Non iniziarla.</rule>
+<rule>Quando Lorenzo dice che sta per parlare (o sta parlando) con i soci / "i ragazzi" / il team / il locale, apri docs/DOMANDE-PER-IL-TEAM.md e presenta le domande aperte in italiano semplice, senza gergo tecnico, in ordine di quanto bloccano lo sviluppo.</rule>
+<rule>Ogni volta che una scelta di prodotto dipende dai soci e non da noi, aggiungi la domanda a docs/DOMANDE-PER-IL-TEAM.md nello stesso commit del codice che la solleva.</rule>
 </rules>
 
 Un hook SessionStart (`.claude/hooks/roadmap-reminder.sh`) inietta automaticamente i prossimi task

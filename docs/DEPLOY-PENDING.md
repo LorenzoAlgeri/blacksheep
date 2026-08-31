@@ -42,8 +42,13 @@ Devono comparire due righe, entrambe `YES`.
 
 ## 2. Variabili d'ambiente (Vercel → progetto newsletter)
 
-- [ ] Nessuna nuova variabile richiesta finora. `CRON_SECRET` deve gia' esistere: e' quella
-      che autentica anche il nuovo cron `/api/cron/expire-pending`.
+- [ ] `CRON_SECRET` deve gia' esistere: autentica anche il nuovo cron `/api/cron/expire-pending`.
+- [ ] **`QR_SIGNING_SECRET`** (nuova) — firma i pass di ingresso. Generala con
+      `openssl rand -base64 32` e impostala su Vercel per Production (e Preview, se vuoi provare
+      i pass in preview). **Cambiarla in seguito invalida tutti i pass gia' inviati**, quindi non
+      ruotarla tra l'invio dell'email e la serata.
+      Se manca: il bottone "Scarica il pass" non compare nelle email e l'endpoint del pass
+      risponde 500. Nessun altro flusso si rompe.
 
 ## 3. DNS / servizi esterni
 
@@ -77,6 +82,8 @@ nella dashboard dopo il deploy:
       il telefono una volta sola; alla seconda registrazione non lo richiede più.
 - [ ] Export XLSX di un evento: colonne Telefono e Instagram popolate.
 - [ ] Pagina privacy: elenca telefono, Instagram, genere e la regola dei 14 giorni.
+- [ ] Registrazione a un evento di prova: l'email contiene il bottone "Scarica il pass" e il PDF
+      si apre con il QR leggibile dal telefono.
 
 ## 6. Storico (già eseguito in produzione)
 

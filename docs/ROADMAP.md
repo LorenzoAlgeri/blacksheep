@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0 chiusa lato codice: resta il sottodominio `mail.`, che e' configurazione DNS).
+> Aggiornato per l'ultima volta: 2026-08-31 (Fase 0 chiusa lato codice; Fase 1 iniziata: token e pass PDF fatti, manca lo scanner).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -41,8 +41,9 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 
 ## Fase 1 — QR check-in end-to-end (4–6 gg)
 
-- [ ] Token firmato HMAC per registrazione (segreto in env, mai UUID nudo)
-- [ ] Generazione QR + pass PDF/PNG alla conferma registrazione, allegato e linkato nell'email
+- [x] Token firmato HMAC per registrazione (segreto in env, mai UUID nudo) — `src/lib/qr-token.ts`
+- [x] Generazione QR + pass PDF alla registrazione, linkato nell'email — `src/lib/event-pass.ts`, `/api/events/pass`
+- [ ] Pagina `/pass/[token]`: cosa vede chi inquadra il proprio QR con la fotocamera del telefono
 - [ ] Scanner PWA nell'admin: fotocamera, validazione firma **offline**, coda IndexedDB, sync al ritorno di rete (oggi `public/sw.js` gestisce solo le push: va esteso)
 - [ ] Anti-passback: secondo scan dello stesso token → "già entrato", con orario del primo ingresso
 - [ ] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
@@ -119,4 +120,5 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 
 - **Social/feed pubblico con commenti** — muore sotto i 20k iscritti, moderazione quotidiana, rischio GDPR sulle foto. Ripescabile solo dopo la Fase 5.
 - **Strada A (vendere audience ai brand)** — richiede media kit e numeri; il media kit si genera comunque in Fase 4.
+- **Aggiornare le dipendenze con vulnerabilita' note** — `npm audit` segnala 13 problemi in produzione, 2 critici (next-auth / @auth/core). Nessuno introdotto dal lavoro in corso; l'aggiornamento di next-auth beta va fatto a parte, con i suoi test.
 - **Strada B (merch)** — serve una lista 20–30k. Orizzonte 24–36 mesi.

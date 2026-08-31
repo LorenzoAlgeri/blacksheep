@@ -390,3 +390,27 @@ describe("POST /api/events/register — phone gate", () => {
     });
   });
 });
+
+describe("POST /api/events/register — door pass in the email", () => {
+  it("includes a pass link pointing at the subscriber token and event slug", async () => {
+    process.env.QR_SIGNING_SECRET = "test-qr-secret-that-is-long-enough-000";
+    state.eventResponse = { data: { ...validEvent, slug: "monday-club-night" }, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "sub-pass",
+        name: "Mario",
+        status: "confirmed",
+        token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        gender: "male",
+        phone: "+393330000000",
+      },
+      error: null,
+    };
+
+    await POST(makeRequest(validBody, "8.8.8.1"));
+
+    const sent = state.sendCalls[0] as { html: string };
+    expect(sent.html).toContain("/api/events/pass?token=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    expect(sent.html).toContain("event_slug=monday-club-night");
+  });
+});

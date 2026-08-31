@@ -15,6 +15,12 @@ interface EventRegistrationEmailArgs {
   unsubscribeUrl: string;
   /** Base site URL (used for privacy link). */
   siteUrl: string;
+  /**
+   * Full URL of the door pass PDF (/api/events/pass?…). Escaped as an href.
+   * When omitted the whole pass block disappears, so an event without a pass
+   * simply sends the email it used to send.
+   */
+  passUrl?: string;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat("it-IT", {
@@ -44,8 +50,16 @@ function formatEventDate(value: string | Date): string {
  *  - Description block is omitted entirely if the field is undefined or null.
  */
 export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): string {
-  const { name, eventTitle, eventDate, eventVenue, eventDescription, unsubscribeUrl, siteUrl } =
-    args;
+  const {
+    name,
+    eventTitle,
+    eventDate,
+    eventVenue,
+    eventDescription,
+    unsubscribeUrl,
+    siteUrl,
+    passUrl,
+  } = args;
 
   const heading =
     name && name.length > 0 ? `${escapeHtml(name.toUpperCase())}, SEI IN LISTA` : "SEI IN LISTA";
@@ -53,6 +67,18 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
   const safeTitle = escapeHtml(eventTitle);
   const safeVenue = escapeHtml(eventVenue);
   const formattedDate = escapeHtml(formatEventDate(eventDate));
+
+  const passBlock = passUrl
+    ? `
+        <!-- Spacer -->
+        <tr><td style="height:36px;font-size:0;line-height:0;">&nbsp;</td></tr>
+
+        <!-- Door pass -->
+        <tr><td align="center" style="padding:0 40px;">
+          <a href="${escapeHtml(passUrl)}" style="display:inline-block;padding:14px 28px;background:#FFFFF3;color:#03124A;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:0.15em;text-decoration:none;border-radius:6px;">SCARICA IL PASS</a>
+          <p style="margin:12px 0 0;font-size:11px;line-height:1.5;color:rgba(255,255,243,0.35);">Mostra il codice all'ingresso. Salvalo sul telefono: la rete in zona non e' sempre buona.</p>
+        </td></tr>`
+    : "";
 
   const descriptionBlock =
     eventDescription && eventDescription.length > 0
@@ -130,7 +156,7 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
         <!-- Event venue -->
         <tr><td align="center" style="padding:8px 40px 0;">
           <p style="margin:0;font-size:12px;letter-spacing:0.05em;color:rgba(255,255,243,0.45);">${safeVenue}</p>
-        </td></tr>${descriptionBlock}
+        </td></tr>${descriptionBlock}${passBlock}
 
         <!-- Spacer -->
         <tr><td style="height:48px;font-size:0;line-height:0;">&nbsp;</td></tr>

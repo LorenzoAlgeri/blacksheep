@@ -23,10 +23,21 @@ ATTENZIONE — ${deploy_open} azioni manuali in sospeso per la produzione (docs/
   fi
 fi
 
+# Product decisions that only the Black Sheep crew can make.
+TEAM_FILE="$ROOT/docs/DOMANDE-PER-IL-TEAM.md"
+team_line=""
+if [ -f "$TEAM_FILE" ]; then
+  team_open=$(grep -c '^- \[ \]' "$TEAM_FILE" 2>/dev/null || true)
+  if [ "${team_open:-0}" -gt 0 ]; then
+    team_line="
+${team_open} domande aperte per i soci in docs/DOMANDE-PER-IL-TEAM.md. Quando Lorenzo dice che parla con i ragazzi / il team / il locale, aprire quel file e presentargliele in italiano semplice, senza gergo tecnico."
+  fi
+fi
+
 CTX="ROADMAP BLACK SHEEP — docs/ROADMAP.md (${done_count:-0} fatti / ${open_count:-0} aperti). ${updated}
 Prossimi task aperti:
 ${next}
-${deploy_line}
+${deploy_line}${team_line}
 
 Regola: leggi docs/ROADMAP.md prima di proporre lavoro nuovo. Quando chiudi un task, spunta la casella nello stesso commit del codice e aggiorna la data in cima al file. Le idee nuove vanno in 'Parcheggio', non diventano fasi senza discussione."
 

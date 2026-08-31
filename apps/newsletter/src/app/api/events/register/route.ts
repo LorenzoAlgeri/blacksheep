@@ -19,6 +19,16 @@ import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
  * non-existent ones (no_subscriber); a probing attacker cannot tell from
  * the response whether an email is in the system or banned.
  */
+/**
+ * Link to the door pass PDF. Built only when the signing secret is configured:
+ * without it the pass endpoint answers 500, and an email with a dead button is
+ * worse than an email with no button.
+ */
+function buildPassUrlForEmail(siteUrl: string, token: string, slug: string): string | undefined {
+  if (!process.env.QR_SIGNING_SECRET) return undefined;
+  return `${siteUrl}/api/events/pass?token=${token}&event_slug=${encodeURIComponent(slug)}`;
+}
+
 export async function POST(request: NextRequest) {
   if (process.env.BLACKSHEEP_LIST_ENABLED !== "true") {
     return Response.json({ error: "Not found" }, { status: 404 });
@@ -58,7 +68,7 @@ export async function POST(request: NextRequest) {
   // 1. Lookup the event — must exist and be published
   const { data: event, error: eventError } = await supabase
     .from("list_events")
-    .select("id, title, event_date, venue, description, status, registration_deadline")
+    .select("id, slug, title, event_date, venue, description, status, registration_deadline")
     .eq("id", eventId)
     .single();
 
@@ -183,6 +193,7 @@ export async function POST(request: NextRequest) {
     to: email,
     subject: `Sei in lista — ${event.title}`,
     html: renderEventRegistrationEmail({
+      passUrl: buildPassUrlForEmail(siteUrl, subscriber.token, event.slug),
       name: subscriber.name ?? undefined,
       eventTitle: event.title,
       eventDate: event.event_date,

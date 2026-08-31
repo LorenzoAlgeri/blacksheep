@@ -126,3 +126,31 @@ describe("renderEventRegistrationEmail", () => {
     expect(html).toContain(`${baseArgs.siteUrl}/privacy`);
   });
 });
+
+describe("renderEventRegistrationEmail — door pass", () => {
+  const base = {
+    name: "Mario",
+    eventTitle: "Monday Night",
+    eventDate: "2026-09-14T21:00:00.000Z",
+    eventVenue: "11 Clubroom",
+    eventDescription: null,
+    unsubscribeUrl: "https://example.com/unsub",
+    siteUrl: "https://example.com/newsletter",
+  };
+
+  it("links the pass when a pass URL is provided", () => {
+    const html = renderEventRegistrationEmail({
+      ...base,
+      passUrl: "https://example.com/newsletter/api/events/pass?token=abc&event_slug=monday",
+    });
+    expect(html).toContain(
+      "https://example.com/newsletter/api/events/pass?token=abc&amp;event_slug=monday",
+    );
+    expect(html).toMatch(/pass|ingresso/i);
+  });
+
+  it("omits the pass block entirely when no pass URL is given", () => {
+    const html = renderEventRegistrationEmail(base);
+    expect(html).not.toContain("SCARICA IL PASS");
+  });
+});
