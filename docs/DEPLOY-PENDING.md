@@ -73,8 +73,19 @@ nella dashboard dopo il deploy:
 e metti i record SPF/DKIM/DMARC nel DNS. La verifica puo' richiedere ore: avviala ora e passa al
 resto. `RESEND_FROM_EMAIL` si cambia solo DOPO che Resend segna il dominio verificato.
 
-**Passo 1 — migrazioni.** Le due della sezione 1, una alla volta, nel SQL editor di Supabase prod,
-eseguendo dopo ognuna la query di verifica. Vanno fatte **prima** del deploy del codice.
+**Passo 1 — migrazioni.** Incolla `docs/deploy/2026-09-18-migrazioni-prod.sql` nel SQL editor di
+Supabase **produzione** e premi Run una volta: contiene entrambe le migrazioni in una transazione
+e, in fondo, le query di verifica (A: due colonne nullable; B: il vincolo con `expired`; C: quanti
+iscritti verranno marcati scaduti alla prima esecuzione del cron). Vanno fatte **prima** del deploy.
+
+**Passi 2-5 — automatizzati.** Da qui in poi usa lo script guidato:
+
+```powershell
+.\scripts\deploy-prod.ps1
+```
+
+Controlla login, variabili, `NEXT_PUBLIC_SITE_URL`, build/tipi/lint, e deploya solo dopo che hai
+scritto DEPLOY a mano. Si ferma da solo se qualcosa non torna. Sotto, gli stessi passi a mano.
 
 **Passo 2 — accesso e variabili.**
 
