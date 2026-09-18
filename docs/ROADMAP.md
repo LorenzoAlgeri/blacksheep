@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-08-31 (Fase 1 completa lato codice: pass, scanner iPhone+Android, pagina /pass. Resta la prova sul campo).
+> Aggiornato per l'ultima volta: 2026-09-18 (Fase 1 completa lato codice. Prossimo: DNS mail. -> deploy -> prova sul campo).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -119,12 +119,12 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 
 ## Decisioni aperte
 
-| #   | Decisione                                                       | Default proposto                                                                                                                                                   |
-| --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D1  | Telefono obbligatorio all'iscrizione?                           | Obbligatorio per le nuove iscrizioni, IG opzionale. Costo: qualche punto di conversione. Alternativa: opzionale ora, obbligatorio solo per registrarsi a un evento |
-| D2  | Il QR lo scansiona chi?                                         | Admin/staff dalla PWA. Nessuna app nativa in v1                                                                                                                    |
-| D3  | Foto galleria: solo chi ha fatto check-in o tutti gli iscritti? | Solo check-in (è la leva)                                                                                                                                          |
-| D4  | Guscio Capacitor: si porta avanti?                              | Sospeso finché il QR non è pronto — è la funzione nativa che serve per passare la review                                                                           |
+| #      | Decisione                                                       | Default proposto                                                                                                                                                                                                                            |
+| ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1     | Telefono obbligatorio all'iscrizione?                           | Obbligatorio per le nuove iscrizioni, IG opzionale. Costo: qualche punto di conversione. Alternativa: opzionale ora, obbligatorio solo per registrarsi a un evento                                                                          |
+| D2     | Il QR lo scansiona chi?                                         | Admin/staff dalla PWA. Nessuna app nativa in v1                                                                                                                                                                                             |
+| D3     | Foto galleria: solo chi ha fatto check-in o tutti gli iscritti? | Solo check-in (è la leva)                                                                                                                                                                                                                   |
+| ~~D4~~ | ~~Guscio Capacitor: si porta avanti?~~                          | **DECISO 2026-09-18: archiviato.** Il QR ora si legge nel browser anche su iPhone, quindi il guscio non ha piu' una ragione. Sorgenti nel branch `archive/capacitor-shell`; recupero: `git checkout archive/capacitor-shell -- apps/mobile` |
 
 ## Parcheggio (idee valutate e messe da parte, con motivo)
 
