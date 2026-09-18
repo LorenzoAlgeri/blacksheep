@@ -7,10 +7,11 @@
 > Le righe spuntate restano come storico: si spuntano solo dopo che Lorenzo conferma di averle eseguite.
 >
 > Contesto: la produzione **non** si deploya da GitHub. Si deploya a mano da locale con la
-> Vercel CLI (che al 2026-08-30 non risulta installata su questa macchina: `npm i -g vercel`).
+> Vercel CLI, installata (54.20.0) ma **non autenticata**: il primo comando della sessione di
+> deploy e' `vercel login`. Il progetto e' gia' collegato (`.vercel/project.json`).
 > Il branch di lavoro è `feat/blacksheep-list`.
 
-Aggiornato: 2026-08-31.
+Aggiornato: 2026-09-18.
 
 ---
 
@@ -68,10 +69,32 @@ nella dashboard dopo il deploy:
 
 ## 4. Ordine di esecuzione del deploy
 
-1. Migrazioni della sezione 1, una alla volta, verificando ognuna.
-2. `npm run build && npx tsc --noEmit && npm run lint` in locale: devono passare tutti.
-3. Deploy: `vercel deploy --prod` dalla root del monorepo (CLI da installare se manca).
-4. Verifica post-deploy della sezione 5.
+**Passo 0 — il giorno prima (tempi morti del DNS).** Crea `mail.blacksheep.community` su Resend
+e metti i record SPF/DKIM/DMARC nel DNS. La verifica puo' richiedere ore: avviala ora e passa al
+resto. `RESEND_FROM_EMAIL` si cambia solo DOPO che Resend segna il dominio verificato.
+
+**Passo 1 — migrazioni.** Le due della sezione 1, una alla volta, nel SQL editor di Supabase prod,
+eseguendo dopo ognuna la query di verifica. Vanno fatte **prima** del deploy del codice.
+
+**Passo 2 — accesso e variabili.**
+
+```bash
+vercel login
+vercel env ls production
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" | vercel env add QR_SIGNING_SECRET production
+```
+
+Il secondo comando serve a leggere che valore ha `NEXT_PUBLIC_SITE_URL`: **deve finire con
+`/newsletter`**. Se non ce l'ha, i link del pass e delle mail puntano a un indirizzo sbagliato —
+correggila prima di deployare. Il terzo genera il segreto e lo scrive su Vercel senza mai
+mostrarlo a schermo.
+
+**Passo 3 — controlli locali.** `npm run build && npx tsc --noEmit && npm run lint`: devono
+passare tutti e tre.
+
+**Passo 4 — deploy.** `vercel deploy --prod` dalla root del monorepo.
+
+**Passo 5 — verifiche della sezione 5**, in quell'ordine.
 
 ## 5. Verifica post-deploy
 
