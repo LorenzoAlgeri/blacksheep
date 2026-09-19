@@ -19,6 +19,12 @@ Aggiornato: 2026-09-18.
 
 Da eseguire **prima** del deploy del codice: il codice nuovo scrive su colonne che devono già esistere.
 
+- [ ] `apps/newsletter/supabase/migrations/20260919000000_subscribers_subscribed_at.sql`
+      — crea `subscribers.subscribed_at`, che il codice usa da aprile ma che in produzione non
+      e' mai esistita. Finche' manca, `/api/cron/send-followups` fallisce a ogni esecuzione
+      (nomina la colonna nella select, senza fallback): i solleciti di conferma non sono mai
+      partiti. Riempie la colonna con `created_at` per le righe esistenti.
+
 - [ ] `apps/newsletter/supabase/migrations/20260830000000_subscriber_contact_fields.sql`
       — aggiunge `subscribers.phone` e `subscribers.instagram_handle` (nullable, con CHECK sul
       formato e indici parziali). Idempotente: rieseguirla non fa danni.
@@ -92,7 +98,7 @@ nella dashboard dopo il deploy:
 e metti i record SPF/DKIM/DMARC nel DNS. La verifica puo' richiedere ore: avviala ora e passa al
 resto. `RESEND_FROM_EMAIL` si cambia solo DOPO che Resend segna il dominio verificato.
 
-**Passo 1 — migrazioni.** Incolla `docs/deploy/2026-09-18-migrazioni-prod.sql` nel SQL editor di
+**Passo 1 — migrazioni.** Incolla `docs/deploy/migrazioni-prod.sql` nel SQL editor di
 Supabase **produzione** e premi Run una volta: contiene entrambe le migrazioni in una transazione
 e, in fondo, le query di verifica (A: due colonne nullable; B: il vincolo con `expired`; C: quanti
 iscritti verranno marcati scaduti alla prima esecuzione del cron). Vanno fatte **prima** del deploy.

@@ -31,12 +31,12 @@ Ok "autenticato come $who"
 
 # --- 2. Migrations already applied? ---------------------------------------
 Step 2 "Migrazioni sul database"
-Write-Host "    Hai gia' eseguito docs/deploy/2026-09-18-migrazioni-prod.sql nel SQL editor"
+Write-Host "    Hai gia' eseguito docs/deploy/migrazioni-prod.sql nel SQL editor"
 Write-Host "    di Supabase PRODUZIONE, con le verifiche A e B a posto?"
 $migr = Read-Host "    Scrivi SI per confermare"
 if ($migr -ne "SI") {
   Fail "Fermati qui: il codice nuovo scrive su colonne che devono gia' esistere."
-  Write-Host "    Apri docs/deploy/2026-09-18-migrazioni-prod.sql, incollalo, poi rilancia."
+  Write-Host "    Apri docs/deploy/migrazioni-prod.sql, incollalo, poi rilancia."
   exit 1
 }
 Ok "migrazioni confermate"

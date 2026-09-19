@@ -1,17 +1,58 @@
 -- ============================================================
 -- BLACK SHEEP — migrazioni da eseguire in produzione
--- Generato il 2026-09-18 per il deploy di Fase 0 + Fase 1.
+-- Aggiornato il 2026-09-19.
 --
 -- COME USARLO: incolla TUTTO questo file nel SQL editor di Supabase
--- (progetto di PRODUZIONE) e premi Run una volta sola.
--- Tutto e' idempotente: rieseguirlo non fa danni.
--- In fondo ci sono le query di verifica: devono restituire le righe
--- descritte nei commenti.
+-- (progetto di PRODUZIONE) e premi Run. Tutto e' idempotente: se una parte
+-- e' gia' stata applicata, rieseguirla non fa danni.
+--
+-- In fondo ci sono le verifiche: devono restituire quello che dicono i
+-- commenti. Se una verifica fallisce, fermati e mandami l'errore.
 -- ============================================================
 
 BEGIN;
 
--- ---------- 1/2: telefono e Instagram sugli iscritti ----------
+-- ---------- 1/3: subscribed_at, la colonna mancante in produzione ----------
+-- ============================================================
+-- subscribers.subscribed_at — la colonna che il codice usa da aprile
+-- ma che in produzione non e' mai stata creata
+-- ============================================================
+--
+-- Scoperta il 2026-09-19 eseguendo le verifiche del deploy: la produzione
+-- risponde "column subscribed_at does not exist". Il commento in
+-- 00000000_initial_schema.sql lo diceva ("prod has no subscribed_at") e la
+-- migration GDPR di aprile aveva la ALTER lasciata commentata.
+--
+-- Conseguenza vera: /api/cron/send-followups nomina la colonna nella select e
+-- non ha fallback, quindi ogni esecuzione fallisce con 42703. I follow-up di
+-- conferma non sono mai partiti in produzione. Il pannello admin sopravvive
+-- solo perche' ha un fallback a `select *`.
+--
+-- Qui la colonna viene creata e riempita con created_at: per gli iscritti
+-- esistenti il momento dell'iscrizione e' quello, non c'e' un dato migliore.
+--
+-- Idempotente: rieseguirla non cambia nulla.
+-- Rollback: .rollback_20260919000000_subscribers_subscribed_at.sql
+
+ALTER TABLE public.subscribers
+  ADD COLUMN IF NOT EXISTS subscribed_at timestamptz;
+
+-- Le righe gia' presenti prendono la data di creazione. Solo quelle NULL, cosi'
+-- una seconda esecuzione non sovrascrive nulla.
+UPDATE public.subscribers
+   SET subscribed_at = created_at
+ WHERE subscribed_at IS NULL
+   AND created_at IS NOT NULL;
+
+-- Da qui in avanti le nuove iscrizioni la valorizzano da sole, anche se il
+-- codice applicativo non la scrive esplicitamente.
+ALTER TABLE public.subscribers
+  ALTER COLUMN subscribed_at SET DEFAULT now();
+
+COMMENT ON COLUMN public.subscribers.subscribed_at IS
+  'Momento dell''iscrizione. Riempita da created_at per le righe precedenti al 2026-09-19. Usata da follow-up e sunset policy per decidere da quanto tempo un contatto e'' in attesa.';
+
+-- ---------- 2/3: telefono e Instagram sugli iscritti ----------
 -- ============================================================
 -- Fase 0 — contact fields on subscribers: phone + instagram_handle
 -- ============================================================
@@ -56,7 +97,7 @@ CREATE INDEX IF NOT EXISTS idx_subscribers_phone
 CREATE INDEX IF NOT EXISTS idx_subscribers_instagram_handle
   ON public.subscribers (instagram_handle) WHERE instagram_handle IS NOT NULL;
 
--- ---------- 2/2: stato 'expired' per la sunset policy ----------
+-- ---------- 3/3: stato 'expired' per la sunset policy ----------
 -- ============================================================
 -- Fase 0 — sunset policy: new subscriber status 'expired'
 -- ============================================================
@@ -90,19 +131,28 @@ COMMENT ON COLUMN public.subscribers.status IS
 COMMIT;
 
 -- ============================================================
--- VERIFICHE (esegui dopo il COMMIT, una alla volta)
+-- VERIFICHE (esegui dopo il COMMIT)
 -- ============================================================
 
--- A) Devono comparire 2 righe, entrambe con is_nullable = YES:
+-- A) Devono comparire 3 righe: instagram_handle, phone, subscribed_at.
 select column_name, is_nullable from information_schema.columns
- where table_name = 'subscribers' and column_name in ('phone','instagram_handle');
+ where table_name = 'subscribers'
+   and column_name in ('phone','instagram_handle','subscribed_at')
+ order by column_name;
 
 -- B) Il vincolo sullo stato deve includere 'expired':
 select pg_get_constraintdef(oid) from pg_constraint
  where conname = 'subscribers_status_check';
 
--- C) Controllo di realta' (quanti iscritti, quanti in attesa da oltre 14 giorni:
---    sono quelli che il cron marchera' 'expired' alla prima esecuzione):
+-- C) Quadro della lista: quanti iscritti per stato.
 select status, count(*) from subscribers group by status order by 2 desc;
+
+-- D) Quanti verranno marcati 'expired' alla prima esecuzione del cron:
 select count(*) as pending_da_oltre_14_giorni from subscribers
- where status = 'pending' and coalesce(subscribed_at, created_at) < now() - interval '14 days';
+ where status = 'pending'
+   and coalesce(subscribed_at, created_at) < now() - interval '14 days';
+
+-- E) Elenco completo delle colonne, per confrontarlo con quello che il
+--    codice si aspetta (mandamelo se qualcosa non torna):
+select column_name, data_type, is_nullable from information_schema.columns
+ where table_name = 'subscribers' order by ordinal_position;

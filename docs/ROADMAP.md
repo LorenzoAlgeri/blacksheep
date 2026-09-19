@@ -41,6 +41,14 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 
 ## Trovati strada facendo
 
+- [x] **`subscribers.subscribed_at` non esiste in produzione** (scoperto il 2026-09-19 eseguendo le
+      verifiche del deploy). Il codice la usa da aprile: `/api/cron/send-followups` la nomina nella
+      select senza fallback, quindi **i solleciti di conferma non sono mai partiti** — il pannello
+      admin sopravvive solo grazie a un fallback a `select *`. Migration
+      `20260919000000_subscribers_subscribed_at.sql`, con backfill da `created_at`.
+- [ ] Dopo il deploy, controllare che il cron dei follow-up giri davvero (Vercel → Logs, oppure i
+      199 pending che iniziano a ricevere il sollecito). Se non parte, il problema e' un altro.
+
 - [x] **Le newsletter arrivavano solo a 1000 iscritti.** La query dei destinatari non paginava e
       Supabase tronca le risposte REST a 1000 righe: con 2.182 confermati, 1.182 non venivano
       nemmeno registrati come destinatari della campagna. Stesso difetto su lista alla porta ed
