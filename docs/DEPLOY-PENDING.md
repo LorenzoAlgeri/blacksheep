@@ -11,7 +11,7 @@
 > deploy e' `vercel login`. Il progetto e' gia' collegato (`.vercel/project.json`).
 > Il branch di lavoro è `feat/blacksheep-list`.
 
-Aggiornato: 2026-09-18.
+Aggiornato: 2026-09-19.
 
 ---
 
@@ -19,33 +19,41 @@ Aggiornato: 2026-09-18.
 
 Da eseguire **prima** del deploy del codice: il codice nuovo scrive su colonne che devono già esistere.
 
-- [ ] `apps/newsletter/supabase/migrations/20260919000000_subscribers_subscribed_at.sql`
+- [x] `apps/newsletter/supabase/migrations/20260919000000_subscribers_subscribed_at.sql`
+      — **eseguita il 2026-09-19**, colonna presente in produzione (verificata da Lorenzo).
       — crea `subscribers.subscribed_at`, che il codice usa da aprile ma che in produzione non
       e' mai esistita. Finche' manca, `/api/cron/send-followups` fallisce a ogni esecuzione
       (nomina la colonna nella select, senza fallback): i solleciti di conferma non sono mai
       partiti. Riempie la colonna con `created_at` per le righe esistenti.
 
-- [ ] `apps/newsletter/supabase/migrations/20260830000000_subscriber_contact_fields.sql`
+- [x] `apps/newsletter/supabase/migrations/20260830000000_subscriber_contact_fields.sql`
+      — **eseguita il 2026-09-19**, `phone` e `instagram_handle` presenti in produzione.
       — aggiunge `subscribers.phone` e `subscribers.instagram_handle` (nullable, con CHECK sul
       formato e indici parziali). Idempotente: rieseguirla non fa danni.
       Rollback documentale: `.rollback_20260830000000_subscriber_contact_fields.sql`
       (attenzione: droppare le colonne cancella i numeri già raccolti).
 
 - [ ] `apps/newsletter/supabase/migrations/20260831000000_subscriber_sunset_status.sql`
+      — **da confermare**: questa non aggiunge una colonna ma allarga un CHECK, quindi l'elenco
+      delle colonne di produzione non dimostra che sia passata. Lo verifica la query qui sotto.
       — aggiunge il valore `expired` al CHECK di `subscribers.status` e l'indice per lo sweep
       giornaliero. Da eseguire **prima** del deploy: senza, il cron `/api/cron/expire-pending`
       fallisce a ogni scrittura.
       Rollback: `.rollback_20260831000000_subscriber_sunset_status.sql` (riporta a `pending` le
       righe gia' scadute, altrimenti il CHECK stretto non si ricrea).
 
-**Verifica dopo l'esecuzione:**
+**Verifica dopo l'esecuzione — `docs/deploy/verifica-schema.sql`**
 
-```sql
-select column_name, is_nullable from information_schema.columns
-where table_name = 'subscribers' and column_name in ('phone','instagram_handle');
-```
+Un solo incolla nel SQL editor di produzione. E' generato leggendo tutte le migration del repo
+(11 tabelle, 89 colonne) e confronta riga per riga con `information_schema`, piu' il vincolo
+`expired` su `subscribers.status`.
 
-Devono comparire due righe, entrambe `YES`.
+**Risultato atteso: nessuna riga.** Ogni riga che esce e' una cosa che il codice cerchera' e che
+in produzione non c'e'.
+
+Esiste perche' `subscribed_at` e' mancata per cinque mesi senza che nessuno se ne accorgesse e il
+cron dei follow-up falliva in silenzio: meglio scoprire le altre adesso che la sera dell'evento.
+Da rigenerare quando si aggiungono migration.
 
 ## 2. Variabili d'ambiente (Vercel → progetto newsletter)
 
