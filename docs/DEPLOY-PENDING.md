@@ -69,11 +69,10 @@ che non ci sia gia' e farebbe ripartire la reputazione da zero.
 
 Resta invece da verificare **il mittente**:
 
-- [ ] `vercel env pull` e guardare `RESEND_FROM_EMAIL`. In locale e' `info@lorenzoalgeri.it`, e anche
-      quel dominio risulta configurato su Resend — quindi e' plausibile che le newsletter di Black
-      Sheep partano oggi dal dominio personale di Lorenzo.
-- [ ] Se e' cosi': impostarlo a `BLACK SHEEP <noreply@blacksheep-community.com>` (o altro indirizzo
-      su quel dominio). Nessun record DNS serve: e' gia' tutto a posto.
+- [x] `RESEND_FROM_EMAIL` in produzione: **verificato da Lorenzo il 2026-09-19, e' corretto**
+      (dominio blacksheep-community.com). L'`info@lorenzoalgeri.it` del .env.local resta solo una
+      configurazione di sviluppo locale.
+- [x] Nessun record DNS da aggiungere: il dominio e' gia' completo su Resend.
 - [ ] Dopo il cambio, mandare una prova a se stessi e controllare negli header che `dkim=pass`,
       `spf=pass`, `dmarc=pass` (in Gmail: Mostra originale).
 

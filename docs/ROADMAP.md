@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-09-19 (corretto il tetto di 1000 destinatari. Prossimo: DNS mail. -> deploy -> prova sul campo).
+> Aggiornato per l'ultima volta: 2026-09-19 (Fase 0 e Fase 1 chiuse lato codice, nulla in produzione: 13 commit da rilasciare. Prossimo: deploy -> prova sul campo).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -32,7 +32,7 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Export CSV/XLSX: nuove colonne telefono + IG
 - [x] Admin: tab "Scaduti" per non far sparire in silenzio i pending scaduti
 - [x] Sunset policy: nuovo `status='expired'`, cron che marca i pending non confermati dopo 14 giorni (NON cancellare: audit GDPR + re-opt-in)
-- [ ] Verificare da quale indirizzo parte la produzione (`RESEND_FROM_EMAIL`): in locale e' `info@lorenzoalgeri.it`. Se lo e' anche in produzione, passare a un indirizzo `@blacksheep-community.com` — dominio gia' completo su Resend, nessun record DNS da aggiungere
+- [x] Mittente delle email: verificato il 2026-09-19, in produzione parte gia' da blacksheep-community.com. Nessun record DNS da aggiungere — **Fase 0 chiusa**
 - [x] Privacy policy aggiornata (telefono + IG + finalità WhatsApp futura)
 
 **Done quando:** un'iscrizione nuova salva telefono e IG, i pending scaduti spariscono dagli invii, e una mail di prova passa DMARC da `mail.`.
