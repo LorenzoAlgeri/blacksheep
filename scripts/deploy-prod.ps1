@@ -77,6 +77,24 @@ if ($siteUrlValue -notmatch '/newsletter/?$') {
 }
 Ok "il percorso /newsletter c'e'"
 
+# Verified on 2026-09-19: production answers on
+# newsletter.blacksheep-community.com/newsletter, while
+# blacksheep-community.com/newsletter redirects to www and 404s. A wrong host
+# here means every confirm, unsubscribe and pass link in the emails is dead.
+$probe = "$($siteUrlValue.TrimEnd('/'))/privacy"
+try {
+  $code = (Invoke-WebRequest -Uri $probe -Method Head -MaximumRedirection 3 -TimeoutSec 20 -ErrorAction Stop).StatusCode
+} catch {
+  $code = 0
+}
+if ($code -eq 200) {
+  Ok "l'indirizzo risponde davvero ($probe)"
+} else {
+  Fail "$probe risponde $code : i link nelle email finirebbero su una pagina che non esiste."
+  Write-Host "    In produzione l'app sta su https://newsletter.blacksheep-community.com/newsletter"
+  exit 1
+}
+
 # --- 5. Local checks -------------------------------------------------------
 Step 5 "Controlli locali (build, tipi, lint)"
 npm run build
