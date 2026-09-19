@@ -53,9 +53,31 @@ Devono comparire due righe, entrambe `YES`.
 
 ## 3. DNS / servizi esterni
 
-- [ ] (Fase 0, non ancora implementato) Sottodominio `mail.blacksheep.community` su Resend:
-      creare il dominio, copiare i record SPF/DKIM/DMARC nel DNS, attendere la verifica,
-      poi aggiornare `RESEND_FROM_EMAIL` su Vercel.
+Il dominio e' `blacksheep-community.com`, gestito su **Cloudflare**. Il sottodominio di invio e'
+`mail.blacksheep-community.com`. Stato del DNS verificato il 2026-09-19 con query dirette:
+
+| Gia' presente | Valore                                                                              |
+| ------------- | ----------------------------------------------------------------------------------- |
+| SPF radice    | `v=spf1 include:_spf.mx.cloudflare.net ~all` (Cloudflare Email Routing, non Resend) |
+| DMARC radice  | `v=DMARC1; p=none; pct=100; rua=…postmarkapp.com; sp=none; aspf=r;`                 |
+| DKIM radice   | `resend._domainkey` gia' configurato (dominio principale verificato)                |
+
+Da aggiungere su Cloudflare → DNS → Records, scrivendo il **nome relativo** (Cloudflare aggiunge
+il dominio da solo):
+
+- [ ] TXT — nome `resend._domainkey.mail` — valore: la chiave `p=MIGfMA…` che Resend mostra per
+      **questo** sottodominio (NON quella del dominio radice, sono diverse).
+- [ ] CNAME — nome `rsend.mail` — valore `rsend-eu…mta.net` — **Proxy OFF (nuvola grigia)**.
+- [ ] CNAME — nome `send.mail` — valore `send.for…mta.net` — **Proxy OFF (nuvola grigia)**.
+- [ ] DMARC: **non aggiungere il record `_dmarc` proposto da Resend.** Ne esiste gia' uno sul
+      dominio radice e due TXT `_dmarc` rendono il DMARC invalido. Il sottodominio eredita la
+      policy grazie a `sp=none`. Se in futuro vuoi una policy dedicata, il nome corretto e'
+      `_dmarc.mail`, mai `_dmarc`.
+
+- [ ] Dopo la verifica di Resend: aggiornare `RESEND_FROM_EMAIL` su Vercel a un indirizzo
+      `@mail.blacksheep-community.com`. **Prima controlla da cosa parte oggi la produzione**
+      (`vercel env pull`): in locale risulta `info@lorenzoalgeri.it`, e se fosse cosi' anche in
+      produzione le newsletter oggi partono da un dominio personale.
 
 ## 3-bis. Cron
 
