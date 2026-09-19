@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-09-18 (Fase 1 completa lato codice. Prossimo: DNS mail. -> deploy -> prova sul campo).
+> Aggiornato per l'ultima volta: 2026-09-19 (corretto il tetto di 1000 destinatari. Prossimo: DNS mail. -> deploy -> prova sul campo).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -38,6 +38,16 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 **Done quando:** un'iscrizione nuova salva telefono e IG, i pending scaduti spariscono dagli invii, e una mail di prova passa DMARC da `mail.`.
 
 **Stato 2026-08-31:** back-end e UI completi e verdi (767 test, tsc pulito, build ok). I numeri sono normalizzati E.164 e gli handle IG ridotti a lowercase in `src/lib/contact-fields.ts`; il DB rifiuta con CHECK qualunque altro formato. Il telefono e' chiesto una volta sola su tutti e tre i percorsi (form evento, dialog non-iscritto, click-da-email). Sunset policy e privacy fatte. Resta solo il sottodominio `mail.`, che e' configurazione DNS/Resend, non codice — vedi docs/DEPLOY-PENDING.md.
+
+## Trovati strada facendo
+
+- [x] **Le newsletter arrivavano solo a 1000 iscritti.** La query dei destinatari non paginava e
+      Supabase tronca le risposte REST a 1000 righe: con 2.182 confermati, 1.182 non venivano
+      nemmeno registrati come destinatari della campagna. Stesso difetto su lista alla porta ed
+      export. Risolto con `src/lib/fetch-all-rows.ts` (2026-09-19).
+- [ ] Ricontrollare a mano le campagne gia' inviate: i destinatari mancanti non sono "falliti",
+      semplicemente non esistono nello storico. Se una comunicazione importante e' partita solo a
+      1000 persone, va rimandata al resto della lista.
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 

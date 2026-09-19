@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -47,31 +48,36 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
     return Response.json({ error: "Evento non trovato" }, { status: 404 });
   }
 
-  const { data: regData, error: regError } = await supabase
-    .from("list_event_registrations")
-    .select(
-      "registered_at, source, subscriber:subscribers(id, email, name, status, gender, phone, instagram_handle)",
-    )
-    .eq("event_id", id)
-    .order("registered_at", { ascending: false });
+  const { data: regRows, error: regError } = await fetchAllRows((from, to) =>
+    supabase
+      .from("list_event_registrations")
+      .select(
+        "registered_at, source, subscriber:subscribers(id, email, name, status, gender, phone, instagram_handle)",
+      )
+      .eq("event_id", id)
+      .order("registered_at", { ascending: false })
+      .range(from, to),
+  );
+  const regData = regRows as unknown as RegistrationRow[];
 
   if (regError) {
     return Response.json({ error: "Errore database" }, { status: 500 });
   }
 
-  const { data: attendanceData } = await supabase
-    .from("event_attendance")
-    .select("subscriber_id, attended_at")
-    .eq("event_id", id);
-
-  const attendanceMap = new Map(
-    (attendanceData ?? []).map((a: { subscriber_id: string; attended_at: string }) => [
-      a.subscriber_id,
-      a.attended_at,
-    ]),
+  const { data: attendanceData } = await fetchAllRows<{
+    subscriber_id: string;
+    attended_at: string;
+  }>((from, to) =>
+    supabase
+      .from("event_attendance")
+      .select("subscriber_id, attended_at")
+      .eq("event_id", id)
+      .range(from, to),
   );
 
-  const rows = (regData ?? []) as unknown as RegistrationRow[];
+  const attendanceMap = new Map(attendanceData.map((a) => [a.subscriber_id, a.attended_at]));
+
+  const rows = regData;
   const attendedTotal = rows.filter(
     (r) => r.subscriber && attendanceMap.has(r.subscriber.id),
   ).length;

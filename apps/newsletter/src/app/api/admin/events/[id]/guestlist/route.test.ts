@@ -28,11 +28,35 @@ vi.mock("@/lib/supabase", () => {
   };
   const registrationsBuilder = {
     select: vi.fn(() => registrationsBuilder),
-    eq: vi.fn(() => Promise.resolve(state.registrationsResponse)),
+    eq: vi.fn(() => registrationsBuilder),
+    range: vi.fn((from: number, to: number) => {
+      const rows = (state.registrationsResponse.data ?? []) as unknown[];
+      const capped = Math.min(to - from + 1, 1000);
+      return Promise.resolve({
+        data: rows.slice(from, from + capped),
+        error: state.registrationsResponse.error,
+      });
+    }),
+    // Awaiting the builder without a range is the capped path.
+    then: (resolve: (value: unknown) => unknown) => {
+      const rows = (state.registrationsResponse.data ?? []) as unknown[];
+      return Promise.resolve({
+        data: rows.slice(0, 1000),
+        error: state.registrationsResponse.error,
+      }).then(resolve);
+    },
   };
   const attendanceBuilder = {
     select: vi.fn(() => attendanceBuilder),
-    eq: vi.fn(() => Promise.resolve(state.attendanceResponse)),
+    eq: vi.fn(() => attendanceBuilder),
+    range: vi.fn((from: number, to: number) => {
+      const rows = (state.attendanceResponse.data ?? []) as unknown[];
+      const capped = Math.min(to - from + 1, 1000);
+      return Promise.resolve({
+        data: rows.slice(from, from + capped),
+        error: state.attendanceResponse.error,
+      });
+    }),
   };
   return {
     getSupabase: () => ({
@@ -138,5 +162,25 @@ describe("GET /api/admin/events/[id]/guestlist", () => {
     const res = await GET(req(), ctx());
     const text = await res.text();
     expect(text).not.toContain("@");
+  });
+});
+
+describe("GET guestlist — the whole list, not the first page", () => {
+  it("pages through the registrations instead of stopping at the Supabase cap", async () => {
+    // 1200 people on the door list: an uncapped query would hand back 1000 and
+    // the last 200 would read as "NON IN LISTA" at the door.
+    state.registrationsResponse = {
+      data: Array.from({ length: 1200 }, (_, i) => ({
+        id: `1111${String(i).padStart(4, "0")}-1111-4111-8111-111111111111`.slice(0, 36),
+        subscriber_id: `sub-${i}`,
+        subscriber: { name: `Ospite ${i}`, gender: "female" },
+      })),
+      error: null,
+    };
+
+    const res = await GET(req(), ctx());
+    const json = await res.json();
+
+    expect(json.guests).toHaveLength(1200);
   });
 });

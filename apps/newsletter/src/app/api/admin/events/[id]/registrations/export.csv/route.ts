@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -71,20 +72,25 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
     return Response.json({ error: "Evento non trovato" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
-    .from("list_event_registrations")
-    .select(
-      "registered_at, source, subscriber:subscribers(email, name, status, gender, phone, instagram_handle)",
-    )
-    .eq("event_id", id)
-    .order("registered_at", { ascending: false });
+  // Paged: an export that silently stops at 1000 rows is worse than no export.
+  const { data: exportRows, error } = await fetchAllRows((from, to) =>
+    supabase
+      .from("list_event_registrations")
+      .select(
+        "registered_at, source, subscriber:subscribers(email, name, status, gender, phone, instagram_handle)",
+      )
+      .eq("event_id", id)
+      .order("registered_at", { ascending: false })
+      .range(from, to),
+  );
+  const data = exportRows as unknown as RegistrationRow[];
 
   if (error) {
-    console.error("[ADMIN_EVENTS_REG] Export error:", error.message, error.code);
+    console.error("[ADMIN_EVENTS_REG] Export error:", error.message);
     return Response.json({ error: "Errore database" }, { status: 500 });
   }
 
-  const rows = (data ?? []) as unknown as RegistrationRow[];
+  const rows = data;
   const header = "email,name,phone,instagram,status,gender,registered_at,source";
   const body = rows
     .map((r) => {

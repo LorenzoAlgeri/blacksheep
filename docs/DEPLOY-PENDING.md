@@ -115,6 +115,9 @@ passare tutti e tre.
 - [ ] Registrazione a un evento da parte di un iscritto storico senza numero → viene chiesto
       il telefono una volta sola; alla seconda registrazione non lo richiede più.
 - [ ] Export XLSX di un evento: colonne Telefono e Instagram popolate.
+- [ ] **Invio a tutta la lista**: manda una newsletter di prova e controlla che nello storico il
+      numero di destinatari sia quello vero (~2.182), non 1.000. Fino a questo deploy le campagne
+      si fermavano al tetto di 1.000 righe di Supabase.
 - [ ] Pagina privacy: elenca telefono, Instagram, genere e la regola dei 14 giorni.
 - [ ] Conferma iscrizione: dopo il click sul link della mail compare il passo facoltativo
       "vuoi lasciarci un numero?" e, salvando, il dato finisce sull'iscritto.

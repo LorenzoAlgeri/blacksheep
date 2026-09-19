@@ -29,7 +29,16 @@ vi.mock("@/lib/supabase", () => {
   const listBuilder = {
     select: vi.fn(() => listBuilder),
     eq: vi.fn(() => listBuilder),
-    order: vi.fn(() => Promise.resolve(state.listResponse)),
+    order: vi.fn(() => listBuilder),
+    // The export pages through the rows, the way PostgREST serves them.
+    range: vi.fn((from: number, to: number) => {
+      if (state.listResponse.error) {
+        return Promise.resolve({ data: null, error: state.listResponse.error });
+      }
+      const rows = (state.listResponse.data ?? []) as unknown[];
+      const capped = Math.min(to - from + 1, 1000);
+      return Promise.resolve({ data: rows.slice(from, from + capped), error: null });
+    }),
   };
   return {
     getSupabase: () => ({
