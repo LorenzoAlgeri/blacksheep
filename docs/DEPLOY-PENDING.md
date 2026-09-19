@@ -51,33 +51,31 @@ Devono comparire due righe, entrambe `YES`.
       Se manca: il bottone "Scarica il pass" non compare nelle email e l'endpoint del pass
       risponde 500. Nessun altro flusso si rompe.
 
-## 3. DNS / servizi esterni
+## 3. DNS / mittente delle email
 
-Il dominio e' `blacksheep-community.com`, gestito su **Cloudflare**. Il sottodominio di invio e'
-`mail.blacksheep-community.com`. Stato del DNS verificato il 2026-09-19 con query dirette:
+**Nessun record DNS da aggiungere.** Verificato il 2026-09-19 sui record reali: il dominio
+`blacksheep-community.com` e' gia' un dominio di invio Resend completo.
 
-| Gia' presente | Valore                                                                              |
-| ------------- | ----------------------------------------------------------------------------------- |
-| SPF radice    | `v=spf1 include:_spf.mx.cloudflare.net ~all` (Cloudflare Email Routing, non Resend) |
-| DMARC radice  | `v=DMARC1; p=none; pct=100; rua=…postmarkapp.com; sp=none; aspf=r;`                 |
-| DKIM radice   | `resend._domainkey` gia' configurato (dominio principale verificato)                |
+| Gia' presente                                      | Cosa fa                                       |
+| -------------------------------------------------- | --------------------------------------------- |
+| TXT `resend._domainkey`                            | DKIM del dominio principale                   |
+| MX + TXT su `send.`                                | return-path Resend (amazonses) con il suo SPF |
+| TXT `_dmarc`                                       | `v=DMARC1; p=none; pct=100; rua=...; sp=none` |
+| MX `route1/2/3.mx.cloudflare.net`, DKIM `cf2024-1` | posta in arrivo (Cloudflare Email Routing)    |
+| A + CNAME `www`, `newsletter`                      | Vercel                                        |
 
-Da aggiungere su Cloudflare → DNS → Records, scrivendo il **nome relativo** (Cloudflare aggiunge
-il dominio da solo):
+Il sottodominio `mail.` e' stato messo in parcheggio (vedi docs/ROADMAP.md): non abiliterebbe nulla
+che non ci sia gia' e farebbe ripartire la reputazione da zero.
 
-- [ ] TXT — nome `resend._domainkey.mail` — valore: la chiave `p=MIGfMA…` che Resend mostra per
-      **questo** sottodominio (NON quella del dominio radice, sono diverse).
-- [ ] CNAME — nome `rsend.mail` — valore `rsend-eu…mta.net` — **Proxy OFF (nuvola grigia)**.
-- [ ] CNAME — nome `send.mail` — valore `send.for…mta.net` — **Proxy OFF (nuvola grigia)**.
-- [ ] DMARC: **non aggiungere il record `_dmarc` proposto da Resend.** Ne esiste gia' uno sul
-      dominio radice e due TXT `_dmarc` rendono il DMARC invalido. Il sottodominio eredita la
-      policy grazie a `sp=none`. Se in futuro vuoi una policy dedicata, il nome corretto e'
-      `_dmarc.mail`, mai `_dmarc`.
+Resta invece da verificare **il mittente**:
 
-- [ ] Dopo la verifica di Resend: aggiornare `RESEND_FROM_EMAIL` su Vercel a un indirizzo
-      `@mail.blacksheep-community.com`. **Prima controlla da cosa parte oggi la produzione**
-      (`vercel env pull`): in locale risulta `info@lorenzoalgeri.it`, e se fosse cosi' anche in
-      produzione le newsletter oggi partono da un dominio personale.
+- [ ] `vercel env pull` e guardare `RESEND_FROM_EMAIL`. In locale e' `info@lorenzoalgeri.it`, e anche
+      quel dominio risulta configurato su Resend — quindi e' plausibile che le newsletter di Black
+      Sheep partano oggi dal dominio personale di Lorenzo.
+- [ ] Se e' cosi': impostarlo a `BLACK SHEEP <noreply@blacksheep-community.com>` (o altro indirizzo
+      su quel dominio). Nessun record DNS serve: e' gia' tutto a posto.
+- [ ] Dopo il cambio, mandare una prova a se stessi e controllare negli header che `dkim=pass`,
+      `spf=pass`, `dmarc=pass` (in Gmail: Mostra originale).
 
 ## 3-bis. Cron
 
