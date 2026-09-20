@@ -143,10 +143,13 @@ export function MascotteIntroV0Img() {
   return (
     <>
       {/* Splash — fixed indipendente, NON dentro data-mascotte-intro
-          così lo slide non sposta logo+barra */}
+          così lo slide non sposta logo+barra.
+
+          z-[4]: must stay one step above the mascot so it can cover it while
+          the frames load. See the stacking contract below. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[3] flex flex-col items-center justify-center transition-opacity ease-out"
+        className="pointer-events-none fixed inset-0 z-[4] flex flex-col items-center justify-center transition-opacity ease-out"
         style={{
           opacity: ready ? 0 : 1,
           transitionDuration: `${SPLASH_FADE_MS}ms`,
@@ -182,11 +185,34 @@ export function MascotteIntroV0Img() {
         </div>
       </div>
 
-      {/* Mascotte — container con slide animation */}
+      {/* Mascotte — container con slide animation.
+
+          ┌─ STACKING CONTRACT — DO NOT LOWER THIS z-INDEX ─────────────────┐
+          │ Landing paint order (globals.css unless noted):                 │
+          │   0  .site-bg          background collage                       │
+          │   1  .site-skyline                                              │
+          │   2  .hero-veil        dark veil + backdrop-filter: blur(12px)  │
+          │   3  the mascot        ← this element                           │
+          │   4  the splash above                                           │
+          │   5  body::before      noise grain                              │
+          │  10  <main> / footer / EventsList   readable content            │
+          └─────────────────────────────────────────────────────────────────┘
+
+          Why it matters: .hero-veil carries a backdrop-filter, which blurs
+          EVERYTHING painted beneath it. The mascot was z-[2], tying with the
+          veil, and since <MascotteIntro /> is rendered before .hero-shell in
+          page.tsx the tie broke in the veil's favour (later in DOM wins) — the
+          mascot came out blurred and darkened, reported on 2026-09-20 from an
+          iPhone. It was fine before only because the veil used to live in
+          layout.tsx, i.e. earlier in the DOM.
+
+          Raising the mascot to z-[3] fixes it independently of DOM order.
+          If you need to reorder these layers, keep the veil strictly below the
+          mascot, otherwise the blur eats it again. */}
       <div
         aria-hidden="true"
         data-mascotte-intro
-        className={`pointer-events-none fixed inset-0 z-[2] overflow-hidden transition-opacity duration-[600ms] ease-out ${fading ? "opacity-0" : "opacity-100"}`}
+        className={`pointer-events-none fixed inset-0 z-[3] overflow-hidden transition-opacity duration-[600ms] ease-out ${fading ? "opacity-0" : "opacity-100"}`}
       >
         {/* riga 185: MASCOTTE
             h-[65%]                    → ALTEZZA (% del viewport)
