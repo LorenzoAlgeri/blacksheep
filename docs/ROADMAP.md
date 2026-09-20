@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-09-20 (**deploy fatto**: Fase 0 e Fase 1 sono in produzione. Prossimo: prova sul campo con due telefoni).
+> Aggiornato per l'ultima volta: 2026-09-20 (**deploy fatto**, piu' le tre richieste di Lorenzo del 20/09. Prossimo: prova sul campo con due telefoni, prima della serata del 21).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -71,6 +71,23 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       key, chiave Resend, NEXTAUTH_SECRET, hash password admin, VAPID privata) veniva caricato a
       ogni deploy, e `next build` lo legge sempre. Pattern resi validi a ogni livello.
 
+- [x] **Nome sulla schermata di conferma iscrizione** (richiesta di Lorenzo, 2026-09-20). Chi
+      screenshotta quella schermata e la mostra all'ingresso adesso mostra anche un nome: uno
+      screenshot girato in un gruppo non vale piu' per tutti. Il QR resta la difesa vera.
+- [ ] **Stesso nome sulla pagina di conferma da link email** (`/events/[slug]/registered`): e' la
+      seconda superficie con lo stesso problema e oggi non mostra il nome. Serve decidere come
+      passarglielo: il redirect `status=ok` non porta il token, e metterlo nell'URL espone il
+      token di disiscrizione. Alternativa: il nome nell'URL, ma e' modificabile a mano.
+- [x] **Scheda della persona allo scan** (richiesta di Lorenzo, 2026-09-20): nome, email, quante
+      volte e' stata in lista e quante e' entrata davvero. Sta sotto la fotocamera invece che
+      sopra, cosi' non serve un tap per ogni persona in coda; si chiude con la X. I dati
+      viaggiano dentro la lista scaricata, quindi funziona anche senza rete.
+      **Contropartita accettata**: la lista scaricata ora contiene le email dei registrati della
+      serata e resta nel telefono. Prima non ci andavano apposta.
+- [x] **Email nere anche su Gmail iOS** (richiesta di Lorenzo, 2026-09-20). Il template era gia'
+      nero: e' Gmail che inverte i colori nel suo tema scuro e la consegnava bianca. Passati a un
+      nero sporco (#121212 pagina, #1a1a1a scheda), che sta fuori dall'intervallo che Gmail
+      inverte. **Da confermare sul campo**: non e' verificabile senza un iPhone con Gmail.
 - [x] **Node 20 → 24, fatto il 2026-09-20** prima della scadenza Vercel del 2026-10-01, quando i
       build su Node 20 verranno rifiutati. Dichiarato con `engines.node` nei due package.json
       invece che dal pannello, cosi' resta nel repo. Log del deploy: "Skipping build cache since

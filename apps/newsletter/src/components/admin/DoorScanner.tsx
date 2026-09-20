@@ -67,6 +67,51 @@ const FEEDBACK_COPY: Record<ScanResult["status"], { label: string; tone: string 
   },
 };
 
+/**
+ * The card the door reads while the guest is standing there: who this pass
+ * belongs to, and whether the face in front matches the history.
+ *
+ * It sits below the camera rather than over it on purpose. A modal would have
+ * to be dismissed between every guest, one extra tap per person in a queue;
+ * here the next scan simply replaces the card, and the X is there for when the
+ * door wants the screen clean.
+ */
+function GuestCard({ guest, onClose }: { guest: GuestEntry; onClose: () => void }) {
+  const history: string[] = [];
+  if (guest.registrationsCount !== null) {
+    history.push(
+      guest.registrationsCount === 1
+        ? "In lista 1 volta"
+        : `In lista ${guest.registrationsCount} volte`,
+    );
+  }
+  if (guest.attendanceCount !== null) {
+    history.push(guest.attendanceCount === 1 ? "1 ingresso" : `${guest.attendanceCount} ingressi`);
+  }
+
+  return (
+    <div className="relative rounded-lg border border-bs-cream/20 bg-[#0d0d0d] px-4 py-4 pr-12">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Chiudi la scheda"
+        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-md text-xl leading-none text-bs-cream/50 hover:text-bs-cream"
+      >
+        &times;
+      </button>
+      <p className="font-[family-name:var(--font-brand)] text-lg tracking-wide text-bs-cream">
+        {guest.name ?? "Senza nome"}
+      </p>
+      {guest.email ? (
+        <p className="mt-1 break-all font-body text-xs text-bs-cream/55">{guest.email}</p>
+      ) : null}
+      {history.length > 0 ? (
+        <p className="mt-2 font-body text-xs text-bs-cream/40">{history.join(" · ")}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function DoorScanner({ eventId, eventTitle }: Props) {
   const manualFieldId = useId();
 
@@ -75,6 +120,9 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
   const [scannedNow, setScannedNow] = useState<Set<string>>(() => new Set());
   const [queue, setQueue] = useState<QueuedScan[]>([]);
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
+  // The person behind the scan. Kept separate from `feedback` because the door
+  // can dismiss the card (X) while the ENTRA/GIA' ENTRATO verdict stays up.
+  const [guestCard, setGuestCard] = useState<GuestEntry | null>(null);
   const [manualCode, setManualCode] = useState("");
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -157,6 +205,9 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         name: result.guest?.name ?? null,
         attendedAt: result.status === "already" ? (result.attendedAt ?? null) : null,
       });
+      // Shown for "already" too: a second scan of the same pass is exactly when
+      // the door needs to look the person up, not less.
+      setGuestCard(result.guest ?? null);
 
       if (result.status !== "ok") return;
 
@@ -264,7 +315,9 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider">
           {feedbackCopy ? feedbackCopy.label : "PRONTO"}
         </p>
-        {feedback?.name && <p className="mt-1 font-body text-sm">{feedback.name}</p>}
+        {/* The name used to be repeated here. It now lives in the card below,
+            which shows it bigger and next to the email and the history — two
+            copies of the same name, one above the other, was just noise. */}
         {feedback?.attendedAt && (
           <p className="mt-1 font-body text-xs opacity-70">
             Entrato alle{" "}
@@ -276,6 +329,8 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
           </p>
         )}
       </div>
+
+      {guestCard ? <GuestCard guest={guestCard} onClose={() => setGuestCard(null)} /> : null}
 
       <form
         className="flex gap-2"

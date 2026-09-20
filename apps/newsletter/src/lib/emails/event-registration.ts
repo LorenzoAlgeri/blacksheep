@@ -1,5 +1,17 @@
 import { escapeHtml } from "@/lib/html";
 
+/*
+ * Colours: off-black on purpose, never #000000.
+ *
+ * Gmail's iOS app ignores `color-scheme` and runs its own colour inversion in
+ * its dark theme. Pure black is inside the range it flips, so a black email
+ * arrived on a dark-themed iPhone as a white one (reported 2026-09-20). An
+ * off-black (#121212 page, #1a1a1a card) stays outside that range, and the
+ * text is #FFFFF3 rather than #FFFFFF for the mirror-image reason.
+ *
+ * Do not "clean this up" back to #000000 / #FFFFFF.
+ */
+
 interface EventRegistrationEmailArgs {
   /** Subscriber name. If empty/omitted, heading falls back to "SEI IN LISTA". */
   name?: string;
@@ -91,7 +103,7 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
 
   return `
 <!DOCTYPE html>
-<html lang="it" style="background-color:#000000;color-scheme:dark;">
+<html lang="it" style="background-color:#121212;color-scheme:dark;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
@@ -99,16 +111,16 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
   <meta name="supported-color-schemes" content="dark">
   <style>
     :root { color-scheme: dark; }
-    body, .body-bg { background-color: #000000 !important; }
-    u + .body-bg { background-color: #000000 !important; }
-    [data-ogsc] body { background-color: #000000 !important; }
+    body, .body-bg { background-color: #121212 !important; }
+    u + .body-bg { background-color: #121212 !important; }
+    [data-ogsc] body { background-color: #121212 !important; }
   </style>
 </head>
-<body class="body-bg" style="margin:0;padding:0;background-color:#000000;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div class="body-bg" style="background-color:#000000;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#000000;">
+<body class="body-bg" style="margin:0;padding:0;background-color:#121212;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div class="body-bg" style="background-color:#121212;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#121212;">
     <tr><td align="center" style="padding:0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#0a0a0a;border:1px solid rgba(255,255,243,0.06);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#1a1a1a;border:1px solid rgba(255,255,243,0.06);">
 
         <!-- Spacer top -->
         <tr><td style="height:60px;font-size:0;line-height:0;">&nbsp;</td></tr>

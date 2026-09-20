@@ -17,6 +17,16 @@ export type GuestEntry = {
   token: string;
   name: string | null;
   gender: string | null;
+  /**
+   * Shown in the door panel to tell a real guest from someone holding a
+   * forwarded screenshot. It travels with the list because the phone at the
+   * door has no network.
+   */
+  email: string | null;
+  /** Nights this person signed up for, across all events. null = not counted. */
+  registrationsCount: number | null;
+  /** Nights this person actually walked in, across all events. null = not counted. */
+  attendanceCount: number | null;
   /** ISO timestamp if the guest was already marked present before the list was downloaded. */
   attendedAt: string | null;
 };

@@ -7,7 +7,7 @@ import type { Gender } from "@/lib/validations";
 type RegistrationState =
   | { kind: "idle" }
   | { kind: "submitting" }
-  | { kind: "registered"; eventTitle: string; eventDate: string }
+  | { kind: "registered"; eventTitle: string; eventDate: string; guestName?: string | null }
   | { kind: "pending_subscriber"; email: string }
   | { kind: "already_registered"; eventTitle: string; eventDate: string }
   | { kind: "no_subscriber" }
@@ -64,6 +64,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              guestName: json.guestName ?? null,
             });
             break;
           case "pending_subscriber":
@@ -127,6 +128,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              guestName: json.guestName ?? null,
             });
             break;
           case "already_registered":
@@ -178,6 +180,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              guestName: json.guestName ?? null,
             });
             break;
           case "already_registered":
@@ -245,6 +248,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              guestName: json.guestName ?? null,
             });
             break;
           case "already_registered":

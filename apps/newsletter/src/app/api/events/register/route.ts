@@ -235,5 +235,8 @@ export async function POST(request: NextRequest) {
     status: "registered",
     eventTitle: event.title,
     eventDate: event.event_date,
+    // Shown in the confirmation dialog, which people screenshot and show at
+    // the door: a screenshot without a name on it works for a whole group.
+    guestName: subscriber.name ?? null,
   });
 }

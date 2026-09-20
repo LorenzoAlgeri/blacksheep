@@ -138,6 +138,7 @@ describe("POST /api/events/register", () => {
       status: "registered",
       eventTitle: validEvent.title,
       eventDate: validEvent.event_date,
+      guestName: "Mario",
     });
     expect(state.sendCalls).toHaveLength(1);
   });
@@ -189,6 +190,27 @@ describe("POST /api/events/register", () => {
     const body = await res.json();
     expect(body.status).toBe("no_subscriber");
     expect(state.sendCalls).toHaveLength(0);
+  });
+
+  // The dialog that follows gets screenshotted and shown at the door, so it has
+  // to carry a name. Without one, a single screenshot works for a whole group.
+  it("returns the subscriber's name with the registration", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Mario",
+        status: "confirmed",
+        token: "tok-1",
+        gender: "uomo",
+        phone: "+393331112233",
+        instagram_handle: null,
+      },
+      error: null,
+    };
+    const res = await POST(makeRequest(validBody));
+    const body = await res.json();
+    expect(body.guestName).toBe("Mario");
   });
 
   it("returns already_registered on UNIQUE violation 23505", async () => {

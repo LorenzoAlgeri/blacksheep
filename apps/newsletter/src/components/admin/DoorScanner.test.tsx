@@ -28,6 +28,9 @@ const guestlistResponse = {
       token: TOKEN_1,
       name: "Mario Rossi",
       gender: "male",
+      email: "mario.rossi@test.com",
+      registrationsCount: 7,
+      attendanceCount: 5,
       attendedAt: null,
     },
     {
@@ -35,6 +38,9 @@ const guestlistResponse = {
       token: TOKEN_2,
       name: "Giulia",
       gender: "female",
+      email: "giulia@test.com",
+      registrationsCount: 1,
+      attendanceCount: 0,
       attendedAt: "2026-09-15T00:02:00.000Z",
     },
   ],
@@ -62,6 +68,87 @@ async function typeCode(user: ReturnType<typeof userEvent.setup>, code: string) 
   await user.type(screen.getByLabelText(/codice/i), code);
   await user.click(screen.getByRole("button", { name: /controlla/i }));
 }
+
+describe("DoorScanner — the card the door reads", () => {
+  it("shows the guest's email after a scan, to tell two people apart", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_1);
+    expect(await screen.findByText("mario.rossi@test.com")).toBeInTheDocument();
+  });
+
+  it("shows how many nights the guest has actually walked in", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_1);
+    expect(await screen.findByText(/5/)).toBeInTheDocument();
+    expect(screen.getByText(/ingressi/i)).toBeInTheDocument();
+  });
+
+  it("shows how many nights the guest signed up for", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_1);
+    expect(await screen.findByText(/in lista 7 volte/i)).toBeInTheDocument();
+  });
+
+  it("closes the card with the X, so the camera view is clear again", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_1);
+    expect(await screen.findByText("mario.rossi@test.com")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /chiudi la scheda/i }));
+    expect(screen.queryByText("mario.rossi@test.com")).toBeNull();
+  });
+
+  it("shows the card for someone already inside too — that is when you check hardest", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_2);
+    expect(await screen.findByText("giulia@test.com")).toBeInTheDocument();
+  });
+
+  it("shows no card for a code that is not on the list", async () => {
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    await typeCode(user, UNKNOWN_TOKEN);
+    expect(await screen.findByText(/NON È IN LISTA/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /chiudi la scheda/i })).toBeNull();
+  });
+
+  it("says nothing rather than zero when the history could not be counted", async () => {
+    mockFetch.mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.includes("/guestlist")) {
+        return respondJson({
+          ...guestlistResponse,
+          guests: [
+            {
+              ...guestlistResponse.guests[0],
+              registrationsCount: null,
+              attendanceCount: null,
+            },
+          ],
+        });
+      }
+      if (url.includes("/checkin")) return respondJson({ results: [], saved: 0 });
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/1 in lista/i)).toBeInTheDocument());
+    await typeCode(user, TOKEN_1);
+    expect(await screen.findByText("mario.rossi@test.com")).toBeInTheDocument();
+    expect(screen.queryByText(/in lista .* volte/i)).toBeNull();
+    expect(screen.queryByText(/ingressi/i)).toBeNull();
+  });
+});
 
 describe("DoorScanner", () => {
   it("downloads the guest list and shows how many people are expected", async () => {

@@ -51,13 +51,16 @@ export interface PalettePreset {
   palette: EmailPalette;
 }
 
+// Backgrounds are off-black, never #000000: Gmail's iOS app inverts pure black
+// in its dark theme and delivers a white email instead (see the note in
+// lib/emails/event-registration.ts). Same reason the text is #FFFFF3.
 export const PALETTE_PRESETS: PalettePreset[] = [
-  { name: "Classic", palette: { bg: "#000000", text: "#FFFFF3", accent: "#BE8305" } },
+  { name: "Classic", palette: { bg: "#121212", text: "#FFFFF3", accent: "#BE8305" } },
   { name: "Midnight", palette: { bg: "#031240", text: "#FFFFF3", accent: "#BE8305" } },
-  { name: "Monochrome", palette: { bg: "#000000", text: "#FFFFF3", accent: "#FFFFF3" } },
-  { name: "Burgundy", palette: { bg: "#0a0a0a", text: "#FFFFF3", accent: "#731022" } },
-  { name: "Purple", palette: { bg: "#0a0a0a", text: "#FFFFF3", accent: "#65305C" } },
-  { name: "Forest", palette: { bg: "#0a0a0a", text: "#FFFFF3", accent: "#334B31" } },
+  { name: "Monochrome", palette: { bg: "#121212", text: "#FFFFF3", accent: "#FFFFF3" } },
+  { name: "Burgundy", palette: { bg: "#1a1a1a", text: "#FFFFF3", accent: "#731022" } },
+  { name: "Purple", palette: { bg: "#1a1a1a", text: "#FFFFF3", accent: "#65305C" } },
+  { name: "Forest", palette: { bg: "#1a1a1a", text: "#FFFFF3", accent: "#334B31" } },
   { name: "Daylight", palette: { bg: "#FFFFF3", text: "#1F1F1F", accent: "#BE8305" } },
   { name: "Clean", palette: { bg: "#FFFFF3", text: "#1F1F1F", accent: "#1F1F1F" } },
 ];

@@ -67,6 +67,35 @@ describe("RegistrationSuccessDialog", () => {
     expect(document.querySelector("script")).toBeNull();
   });
 
+  // The screenshot of this dialog is what some people show at the door instead
+  // of the pass. Without a name on it, one screenshot works for a whole group.
+  it("shows the guest's name so the screenshot is tied to a person", () => {
+    render(<RegistrationSuccessDialog {...baseProps} guestName="Lorenzo Algeri" />);
+    expect(screen.getByText(/Lorenzo Algeri/)).toBeInTheDocument();
+  });
+
+  it("marks the name as the name on the list, not just loose text", () => {
+    render(<RegistrationSuccessDialog {...baseProps} guestName="Lorenzo Algeri" />);
+    expect(screen.getByText(/a nome di/i)).toBeInTheDocument();
+  });
+
+  it("renders normally when the name is missing (legacy subscribers have none)", () => {
+    render(<RegistrationSuccessDialog {...baseProps} guestName={null} />);
+    expect(screen.getByRole("heading", { name: /CI SEI/i })).toBeInTheDocument();
+    expect(screen.queryByText(/a nome di/i)).toBeNull();
+  });
+
+  it("does not treat an empty name as a name", () => {
+    render(<RegistrationSuccessDialog {...baseProps} guestName="   " />);
+    expect(screen.queryByText(/a nome di/i)).toBeNull();
+  });
+
+  it("escapes HTML in guestName", () => {
+    render(<RegistrationSuccessDialog {...baseProps} guestName="<img src=x onerror=1>" />);
+    expect(screen.getByText(/<img src=x onerror=1>/)).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
   it("links DialogHeader to aria-labelledby and DialogContent to aria-describedby", () => {
     render(<RegistrationSuccessDialog {...baseProps} />);
     const dialog = screen.getByRole("dialog");
