@@ -3,11 +3,19 @@ import { escapeHtml } from "@/lib/html";
 /*
  * Colours: off-black on purpose, never #000000.
  *
- * Gmail's iOS app ignores `color-scheme` and runs its own colour inversion in
- * its dark theme. Pure black is inside the range it flips, so a black email
- * arrived on a dark-themed iPhone as a white one (reported 2026-09-20). An
- * off-black (#121212 page, #1a1a1a card) stays outside that range, and the
- * text is #FFFFF3 rather than #FFFFFF for the mirror-image reason.
+ * A client that decides an email is not dark-mode aware will adapt it itself,
+ * and "adapt" means invert: a black email landed on a dark-themed iPhone as a
+ * white one (reported 2026-09-20 — the giveaway was the CTA, cream-on-dark in
+ * the source and dark-on-cream on the phone).
+ *
+ * So the email declares `light dark`, not `dark`. Declaring a single scheme is
+ * how you get treated as unaware: the pair means "I handle both myself, leave
+ * me alone". The colours stay hard-coded dark inline either way, so a light
+ * client still gets the dark email.
+ *
+ * Backgrounds are also off-black rather than #000000 (#121212 page, #1a1a1a
+ * card), and the text #FFFFF3 rather than #FFFFFF, for the mirror-image reason:
+ * the pure values are the ones colour-adaptation algorithms grab first.
  *
  * Do not "clean this up" back to #000000 / #FFFFFF.
  */
@@ -51,14 +59,14 @@ export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
 
   return `
 <!DOCTYPE html>
-<html lang="it" style="background-color:#121212;color-scheme:dark;">
+<html lang="it" style="background-color:#121212;color-scheme:light dark;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: light dark; }
     body, .body-bg { background-color: #121212 !important; }
     u + .body-bg { background-color: #121212 !important; }
     [data-ogsc] body { background-color: #121212 !important; }

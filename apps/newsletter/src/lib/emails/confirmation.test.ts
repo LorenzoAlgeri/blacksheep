@@ -114,8 +114,12 @@ describe("renderConfirmationEmail", () => {
     expect(html).not.toMatch(/#fff/i);
   });
 
-  it("still declares itself a dark email for the clients that do listen", () => {
+  // Both schemes, not just "dark": declaring one is how an email gets treated
+  // as dark-mode-unaware, and an unaware email is one the client feels free to
+  // invert. The colours stay dark inline regardless of what the client picks.
+  it("declares that it handles both colour schemes itself", () => {
     const html = renderConfirmationEmail(baseArgs);
-    expect(html).toMatch(/name="color-scheme"[^>]*content="dark"/i);
+    expect(html).toMatch(/name="color-scheme"[^>]*content="light dark"/i);
+    expect(html).toMatch(/name="supported-color-schemes"[^>]*content="light dark"/i);
   });
 });
