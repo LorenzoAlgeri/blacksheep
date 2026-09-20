@@ -71,9 +71,12 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       key, chiave Resend, NEXTAUTH_SECRET, hash password admin, VAPID privata) veniva caricato a
       ogni deploy, e `next build` lo legge sempre. Pattern resi validi a ogni livello.
 
-- [ ] **Node.js 20 va portato a 24 entro il 2026-10-01.** Vercel lo dichiara deprecato e da quella
-      data i deploy **falliranno**. Si cambia da Project Settings → Node.js Version, non dal codice.
-      Dopo il cambio serve un deploy di prova: il build gira su un runtime diverso.
+- [x] **Node 20 → 24, fatto il 2026-09-20** prima della scadenza Vercel del 2026-10-01, quando i
+      build su Node 20 verranno rifiutati. Dichiarato con `engines.node` nei due package.json
+      invece che dal pannello, cosi' resta nel repo. Log del deploy: "Skipping build cache since
+      Node.js version changed from 20.x to 24.x", e l'errore di deprecazione e' sparito.
+      Verificato dopo il cambio di runtime: landing, privacy, admin/login, /api/health,
+      /api/events e /api/config rispondono tutti 200 con dati veri.
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
