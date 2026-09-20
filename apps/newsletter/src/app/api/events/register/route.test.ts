@@ -44,7 +44,12 @@ vi.mock("@/lib/supabase", () => {
     eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
   };
   const insertBuilder = {
-    insert: vi.fn(() => Promise.resolve(state.insertResponse)),
+    // The route now asks for the new row's id: .insert(...).select("id").single()
+    insert: vi.fn(() => ({
+      select: vi.fn(() => ({
+        single: vi.fn(() => Promise.resolve(state.insertResponse)),
+      })),
+    })),
     select: vi.fn(() => countBuilder),
   };
   return {
@@ -76,11 +81,12 @@ beforeEach(async () => {
   vi.resetModules();
   process.env.BLACKSHEEP_LIST_ENABLED = "true";
   process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+  process.env.QR_SIGNING_SECRET = "test-qr-secret-that-is-long-enough-000";
   vi.stubEnv("NODE_ENV", "test");
   state.eventResponse = { data: null, error: null };
   state.subscriberResponse = { data: null, error: null };
   state.subscriberUpdateResponse = { error: null };
-  state.insertResponse = { error: null };
+  state.insertResponse = { data: { id: "33333333-3333-4333-8333-333333333333" }, error: null };
   state.registrationCountResponse = { count: 0, error: null };
   state.sendResponse = { error: null };
   state.sendCalls = [];
@@ -139,6 +145,7 @@ describe("POST /api/events/register", () => {
       eventTitle: validEvent.title,
       eventDate: validEvent.event_date,
       guestName: "Mario",
+      passUrl: expect.stringContaining("/api/events/pass?pass="),
     });
     expect(state.sendCalls).toHaveLength(1);
   });
@@ -194,6 +201,48 @@ describe("POST /api/events/register", () => {
 
   // The dialog that follows gets screenshotted and shown at the door, so it has
   // to carry a name. Without one, a single screenshot works for a whole group.
+  // Lorenzo, 2026-09-20: the pass has to be downloadable from the confirmation
+  // screen too, not only from the email.
+  it("returns a pass link the confirmation screen can offer", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Mario",
+        status: "confirmed",
+        token: "tok-1",
+        gender: "uomo",
+        phone: "+393331112233",
+        instagram_handle: null,
+      },
+      error: null,
+    };
+    const res = await POST(makeRequest(validBody));
+    const body = await res.json();
+    expect(body.passUrl).toContain("/api/events/pass?pass=");
+  });
+
+  // The subscriber token is the unsubscribe token. Anyone who knows an email
+  // can call this endpoint, so that value must never come back in the body.
+  it("never puts the subscriber token in the pass link", async () => {
+    state.eventResponse = { data: validEvent, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Mario",
+        status: "confirmed",
+        token: "super-secret-subscriber-token",
+        gender: "uomo",
+        phone: "+393331112233",
+        instagram_handle: null,
+      },
+      error: null,
+    };
+    const res = await POST(makeRequest(validBody));
+    const text = JSON.stringify(await res.json());
+    expect(text).not.toContain("super-secret-subscriber-token");
+  });
+
   it("returns the subscriber's name with the registration", async () => {
     state.eventResponse = { data: validEvent, error: null };
     state.subscriberResponse = {

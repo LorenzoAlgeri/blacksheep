@@ -17,6 +17,16 @@ interface RegistrationSuccessDialogProps {
    * legacy subscribers who never gave one.
    */
   guestName?: string | null;
+  /**
+   * Link to this guest's pass PDF. Offered here as well as in the email
+   * because people close the tab before the email lands, and because the
+   * signal in the club is not something to depend on at the door.
+   *
+   * It carries the pass's own signed token, never the subscriber token: this
+   * value reaches the browser, and the subscriber token is the one that
+   * unsubscribes people.
+   */
+  passUrl?: string | null;
 }
 
 /**
@@ -31,6 +41,7 @@ export function RegistrationSuccessDialog({
   eventDate,
   eventVenue,
   guestName,
+  passUrl,
 }: RegistrationSuccessDialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -57,6 +68,19 @@ export function RegistrationSuccessDialog({
             </p>
             <p className="mt-1 font-[family-name:var(--font-brand)] text-base uppercase tracking-[0.08em] text-bs-cream">
               {trimmedName}
+            </p>
+          </div>
+        ) : null}
+        {passUrl ? (
+          <div className="mb-4">
+            <a
+              href={passUrl}
+              className="flex min-h-[44px] items-center justify-center rounded-md bg-bs-cream px-6 py-3 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a] transition-opacity hover:opacity-90"
+            >
+              Scarica il pass
+            </a>
+            <p className="mt-2 text-center text-[11px] text-bs-cream/45">
+              Salvalo sul telefono: la rete in zona non &egrave; sempre buona.
             </p>
           </div>
         ) : null}

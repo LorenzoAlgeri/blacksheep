@@ -6,6 +6,7 @@ import { rateLimitRegisterAndSubscribe } from "@/lib/rate-limit";
 import { isAllowedOrigin } from "@/lib/origin-check";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
 import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { signCheckinToken } from "@/lib/qr-token";
 import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
 
 /**
@@ -28,6 +29,20 @@ import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
 function buildPassUrlForEmail(siteUrl: string, token: string, slug: string): string | undefined {
   if (!process.env.QR_SIGNING_SECRET) return undefined;
   return `${siteUrl}/api/events/pass?token=${token}&event_slug=${encodeURIComponent(slug)}`;
+}
+/**
+ * Pass link for the confirmation SCREEN, not the email.
+ *
+ * The email link carries the subscriber token, which is the same value that
+ * unsubscribes them; that is acceptable inside an inbox and wrong in an API
+ * response the browser can read. This one carries the pass's own signed token -
+ * the very value already printed in the QR - so it unlocks the pass and
+ * nothing else.
+ */
+function buildPassUrlForScreen(siteUrl: string, registrationId: string | null): string | undefined {
+  const secret = process.env.QR_SIGNING_SECRET;
+  if (!secret || !registrationId) return undefined;
+  return `${siteUrl}/api/events/pass?pass=${encodeURIComponent(signCheckinToken(registrationId, secret))}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -155,14 +170,20 @@ export async function POST(request: NextRequest) {
     }
 
     // INSERT event registration
-    const { error: insertError } = await supabase.from("list_event_registrations").insert({
-      event_id: event.id,
-      subscriber_id: subscriber.id,
-      source: "form",
-      ip,
-      user_agent: userAgent,
-      consent_version: "1.0",
-    });
+    const { data: insertedRegistration, error: insertError } = await supabase
+      .from("list_event_registrations")
+      .insert({
+        event_id: event.id,
+        subscriber_id: subscriber.id,
+        source: "form",
+        ip,
+        user_agent: userAgent,
+        consent_version: "1.0",
+      })
+      // The id comes back so the confirmation screen can offer the pass with no
+      // second round trip and without ever seeing the subscriber token.
+      .select("id")
+      .single();
 
     if (insertError) {
       if (insertError.code === "23505") {
@@ -213,6 +234,7 @@ export async function POST(request: NextRequest) {
       // Shown in the confirmation dialog, which people screenshot and show at
       // the door: a screenshot without a name on it works for a whole group.
       guestName: subscriber.name ?? null,
+      passUrl: buildPassUrlForScreen(siteUrl, insertedRegistration?.id ?? null),
     });
   }
 

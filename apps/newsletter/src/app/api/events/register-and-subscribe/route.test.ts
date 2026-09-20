@@ -64,7 +64,11 @@ vi.mock("@/lib/supabase", () => {
     eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
   };
   const registrationInsertBuilder = {
-    insert: vi.fn(() => Promise.resolve(state.registrationInsertResponse)),
+    insert: vi.fn(() => ({
+      select: vi.fn(() => ({
+        single: vi.fn(() => Promise.resolve(state.registrationInsertResponse)),
+      })),
+    })),
     select: vi.fn(() => registrationCountBuilder),
   };
   const siteConfigBuilder = {
@@ -109,7 +113,10 @@ beforeEach(async () => {
   state.subscriberUpdateResponse = { error: null };
   state.upsertResponse = { data: null, error: null };
   state.intentInsertResponse = { error: null };
-  state.registrationInsertResponse = { error: null };
+  state.registrationInsertResponse = {
+    data: { id: "33333333-3333-4333-8333-333333333333" },
+    error: null,
+  };
   state.registrationCountResponse = { count: 0, error: null };
   state.siteConfigResponse = {
     data: { tagline: "EVERY MONDAY", venue: "11 Clubroom" },

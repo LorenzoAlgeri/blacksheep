@@ -84,6 +84,18 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       viaggiano dentro la lista scaricata, quindi funziona anche senza rete.
       **Contropartita accettata**: la lista scaricata ora contiene le email dei registrati della
       serata e resta nel telefono. Prima non ci andavano apposta.
+- [x] **Pass scaricabile anche dalla schermata di conferma** (richiesta di Lorenzo, 2026-09-20),
+      non solo dall'email: molti chiudono la pagina prima che l'email arrivi.
+      Il link della schermata NON usa il token dell'iscritto (che e' anche quello di
+      disiscrizione e sarebbe leggibile da chiunque conosca un indirizzo email): usa il token
+      firmato del pass, lo stesso valore gia' stampato nel QR, che sblocca solo quel pass.
+      `/api/events/pass` accetta ora entrambe le chiavi, perche' i link gia' spediti devono
+      continuare a funzionare.
+      **Rischio residuo dichiarato**: chi conosce un indirizzo email puo' far partire una
+      registrazione e ottenere quel pass. Il controllo che regge e' la scheda alla porta, che
+      mostra nome ed email di chi possiede il pass.
+- [ ] Stesso bottone sulla schermata "GIA' IN LISTA": chi si era registrato prima e ha perso
+      l'email oggi non ha modo di riscaricare il pass senza rifare il giro.
 - [x] **Email nere anche su Gmail iOS** (richiesta di Lorenzo, 2026-09-20). Il template era gia'
       nero: e' Gmail che inverte i colori nel suo tema scuro e la consegnava bianca. Passati a un
       nero sporco (#121212 pagina, #1a1a1a scheda), che sta fuori dall'intervallo che Gmail

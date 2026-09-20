@@ -62,6 +62,7 @@ export function EventRegistrationFlow({ event, onClose }: EventRegistrationFlowP
         eventDate={state.eventDate}
         eventVenue={event.venue}
         guestName={state.guestName}
+        passUrl={state.passUrl}
       />
     );
   }

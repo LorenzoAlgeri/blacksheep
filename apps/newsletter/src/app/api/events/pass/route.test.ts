@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { signCheckinToken } from "@/lib/qr-token";
 
 vi.mock("next/server", () => ({
   NextRequest: class MockNextRequest extends Request {
@@ -48,6 +49,15 @@ let GET: (req: Request) => Promise<Response>;
 
 const TOKEN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SLUG = "monday-club-night";
+const REG_ID = "33333333-3333-4333-8333-333333333333";
+const SECRET = "test-qr-secret-that-is-long-enough-000";
+
+/** The credential the confirmation screen uses: the pass's own signed token. */
+function makePassRequest(passToken: string): Request {
+  const url = new URL("http://localhost:3000/api/events/pass");
+  url.searchParams.set("pass", passToken);
+  return new Request(url);
+}
 
 function makeRequest(token = TOKEN, slug = SLUG): Request {
   const url = new URL("http://localhost:3000/api/events/pass");
@@ -76,7 +86,7 @@ beforeEach(async () => {
     error: null,
   };
   state.registrationResponse = {
-    data: { id: "33333333-3333-4333-8333-333333333333" },
+    data: { id: REG_ID, event_id: "evt-1", subscriber_id: "sub-1" },
     error: null,
   };
   const mod = await import("./route");
@@ -143,5 +153,54 @@ describe("GET /api/events/pass", () => {
     process.env.BLACKSHEEP_LIST_ENABLED = "false";
     const res = await GET(makeRequest());
     expect(res.status).toBe(404);
+  });
+
+  // The confirmation screen is in the browser, so it cannot use the link the
+  // email uses: that one carries the subscriber token, which is the same value
+  // that unsubscribes them. It uses the pass's own signed token instead, which
+  // grants exactly one thing — this pass — and nothing else.
+  it("issues the pass against the signed pass token, with no subscriber token", async () => {
+    const res = await GET(makePassRequest(signCheckinToken(REG_ID, SECRET)));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/pdf");
+  });
+
+  it("refuses a pass token whose signature does not hold", async () => {
+    const forged = signCheckinToken(REG_ID, "a-different-secret-entirely-000000").replace(
+      /^BS1/,
+      "BS1",
+    );
+    const res = await GET(makePassRequest(forged));
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses a malformed pass token", async () => {
+    const res = await GET(makePassRequest("BS1.not-a-real-token.nope"));
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses when the registration behind the token is gone", async () => {
+    state.registrationResponse = { data: null, error: null };
+    const res = await GET(makePassRequest(signCheckinToken(REG_ID, SECRET)));
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses when the event is no longer published", async () => {
+    state.eventResponse = {
+      data: { id: "evt-1", title: "x", event_date: "2026-09-14", venue: "y", status: "draft" },
+      error: null,
+    };
+    const res = await GET(makePassRequest(signCheckinToken(REG_ID, SECRET)));
+    expect(res.status).toBe(404);
+  });
+
+  it("still serves the links already sent by email", async () => {
+    const res = await GET(makeRequest());
+    expect(res.status).toBe(200);
+  });
+
+  it("refuses a request with neither credential", async () => {
+    const res = await GET(new Request("http://localhost:3000/api/events/pass"));
+    expect(res.status).toBe(400);
   });
 });

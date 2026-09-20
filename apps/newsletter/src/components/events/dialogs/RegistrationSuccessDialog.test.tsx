@@ -96,6 +96,29 @@ describe("RegistrationSuccessDialog", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  // Lorenzo, 2026-09-20: the pass must be reachable from here too, not only
+  // from the email — people close the tab before the email lands.
+  it("offers the pass download when a pass link is available", () => {
+    render(
+      <RegistrationSuccessDialog
+        {...baseProps}
+        passUrl="https://x.test/api/events/pass?pass=BS1.aaa.bbb"
+      />,
+    );
+    const link = screen.getByRole("link", { name: /scarica il pass/i });
+    expect(link).toHaveAttribute("href", "https://x.test/api/events/pass?pass=BS1.aaa.bbb");
+  });
+
+  it("hides the pass button when there is no pass link", () => {
+    render(<RegistrationSuccessDialog {...baseProps} passUrl={null} />);
+    expect(screen.queryByRole("link", { name: /scarica il pass/i })).toBeNull();
+  });
+
+  it("tells people to save the pass, because the club has no signal", () => {
+    render(<RegistrationSuccessDialog {...baseProps} passUrl="https://x.test/p" />);
+    expect(screen.getByText(/rete|salva/i)).toBeInTheDocument();
+  });
+
   it("links DialogHeader to aria-labelledby and DialogContent to aria-describedby", () => {
     render(<RegistrationSuccessDialog {...baseProps} />);
     const dialog = screen.getByRole("dialog");
