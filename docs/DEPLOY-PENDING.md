@@ -11,7 +11,7 @@
 > deploy e' `vercel login`. Il progetto e' gia' collegato (`.vercel/project.json`).
 > Il branch di lavoro è `feat/blacksheep-list`.
 
-Aggiornato: 2026-09-19.
+Aggiornato: 2026-09-20. **Deploy eseguito il 2026-09-20.**
 
 ---
 
@@ -57,8 +57,9 @@ Da rigenerare quando si aggiungono migration.
 
 ## 2. Variabili d'ambiente (Vercel → progetto newsletter)
 
-- [ ] `CRON_SECRET` deve gia' esistere: autentica anche il nuovo cron `/api/cron/expire-pending`.
-- [ ] **`QR_SIGNING_SECRET`** (nuova) — firma i pass di ingresso. Generala con
+- [x] `CRON_SECRET` presente in produzione (verificato il 2026-09-20): autentica anche il nuovo cron `/api/cron/expire-pending`.
+- [x] **`QR_SIGNING_SECRET`** — creata in produzione il 2026-09-20, verificata con `vercel env ls`.
+      (Istruzioni originali qui sotto, tenute come storico.) Firma i pass di ingresso. Generala con
       `openssl rand -base64 32` e impostala su Vercel per Production (e Preview, se vuoi provare
       i pass in preview). **Cambiarla in seguito invalida tutti i pass gia' inviati**, quindi non
       ruotarla tra l'invio dell'email e la serata.

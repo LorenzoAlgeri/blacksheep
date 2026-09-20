@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-09-19 (Fase 0 e Fase 1 chiuse lato codice, nulla in produzione: 13 commit da rilasciare. Prossimo: deploy -> prova sul campo).
+> Aggiornato per l'ultima volta: 2026-09-20 (**deploy fatto**: Fase 0 e Fase 1 sono in produzione. Prossimo: prova sul campo con due telefoni).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -56,6 +56,24 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [ ] Ricontrollare a mano le campagne gia' inviate: i destinatari mancanti non sono "falliti",
       semplicemente non esistono nello storico. Se una comunicazione importante e' partita solo a
       1000 persone, va rimandata al resto della lista.
+
+- [x] **Deploy in produzione eseguito il 2026-09-20.** Schema allineato (17 colonne su
+      `subscribers`, tutte presenti), `QR_SIGNING_SECRET` creata, build remota verde.
+
+- [x] **La mascotte usciva sfocata.** Il velo scuro dell'hero ha un `backdrop-filter`, che sfoca
+      tutto cio' che sta sotto; mascotte e velo erano entrambi a z-index 2 e, a parita', vinceva
+      il velo perche' viene dopo nel DOM. Segnalato da Lorenzo su iPhone. Mascotte a z-[3],
+      splash a z-[4], contratto degli strati scritto come commento su entrambi i lati perche' non
+      venga rifatto. Verificato in produzione: mascotte 3 sopra velo 2.
+
+- [x] **I `.env` locali finivano sulla macchina di build.** Le regole in `.vercelignore` avevano lo
+      slash iniziale, quindi valevano solo per la radice: `apps/newsletter/.env.local` (service role
+      key, chiave Resend, NEXTAUTH_SECRET, hash password admin, VAPID privata) veniva caricato a
+      ogni deploy, e `next build` lo legge sempre. Pattern resi validi a ogni livello.
+
+- [ ] **Node.js 20 va portato a 24 entro il 2026-10-01.** Vercel lo dichiara deprecato e da quella
+      data i deploy **falliranno**. Si cambia da Project Settings → Node.js Version, non dal codice.
+      Dopo il cambio serve un deploy di prova: il build gira su un runtime diverso.
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
