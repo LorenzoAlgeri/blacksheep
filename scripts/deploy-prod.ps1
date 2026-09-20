@@ -21,13 +21,17 @@ function Fail($text)     { Write-Host "    X   $text" -ForegroundColor Red }
 
 # --- 1. Vercel login -------------------------------------------------------
 Step 1 "Accesso a Vercel"
-$who = ""
-try { $who = (vercel whoami 2>$null | Select-Object -Last 1).Trim() } catch { $who = "" }
-if (-not $who -or $who -match "No existing credentials") {
+# Niente "2>$null" sui comandi nativi: in PowerShell 5.1 la redirezione dello
+# stderr trasforma ogni riga in un ErrorRecord e, con ErrorActionPreference =
+# Stop, diventa un errore terminante. La CLI di Vercel scrive il banner e il
+# "Logged in as" proprio sullo stderr, quindi il controllo falliva con Lorenzo
+# regolarmente autenticato. L'unico segnale affidabile e' il codice di uscita.
+$who = vercel whoami | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0) {
   Fail "Non sei autenticato. Esegui 'vercel login', completa nel browser, poi rilancia questo script."
   exit 1
 }
-Ok "autenticato come $who"
+if ($who) { Ok "autenticato come $($who.ToString().Trim())" } else { Ok "autenticato" }
 
 # --- 2. Migrations already applied? ---------------------------------------
 Step 2 "Migrazioni sul database"
@@ -43,7 +47,9 @@ Ok "migrazioni confermate"
 
 # --- 3. Environment variables ---------------------------------------------
 Step 3 "Variabili d'ambiente di produzione"
-$envNames = vercel env ls production 2>$null | Out-String
+# Stesso motivo di sopra: nessuna redirezione dello stderr.
+$envNames = vercel env ls production | Out-String
+if ($LASTEXITCODE -ne 0) { Fail "non riesco a leggere le variabili d'ambiente del progetto"; exit 1 }
 
 if ($envNames -match "QR_SIGNING_SECRET") {
   Ok "QR_SIGNING_SECRET gia' presente (non la tocco: cambiarla invaliderebbe i pass gia' inviati)"
@@ -51,6 +57,10 @@ if ($envNames -match "QR_SIGNING_SECRET") {
   Warn "QR_SIGNING_SECRET mancante: la genero e la carico ora"
   $secret = node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
   $secret | vercel env add QR_SIGNING_SECRET production
+  if ($LASTEXITCODE -ne 0) {
+    Fail "non sono riuscito a creare QR_SIGNING_SECRET: senza, i pass di ingresso non funzionano."
+    exit 1
+  }
   Ok "QR_SIGNING_SECRET creata (il valore non e' mai stato stampato a schermo)"
 }
 
