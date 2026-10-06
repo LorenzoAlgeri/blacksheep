@@ -180,21 +180,22 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [ ] Fissare la regione anche nel dashboard (Vercel, Settings, Functions, Function Region:
       Dublin), cosi' vale per qualunque deploy e non dipende dal flag. Non so perche' il file
       `vercel.json` non venga letto per questo campo mentre rewrite e cron si.
-- [ ] **Cron `send-scheduled` SOSPESO** (commit `7cf8c44`, deploy
-      `dpl_7aV9kksBmhax9adNnoiPWBNwiR77`, 2026-10-06 08:27 UTC): tolto da
-      `apps/newsletter/vercel.json`. Letto in produzione il 2026-10-06: in `scheduled_newsletters` c'e'
+- [x] **Cron `send-scheduled`: sospeso e poi riattivato il 2026-10-06.** Sospeso con il commit
+      `7cf8c44` (deploy `dpl_7aV9kksBmhax9adNnoiPWBNwiR77`, 08:27 UTC), riattivato dopo che
+      Lorenzo ha neutralizzato la riga di giugno (verificato in lettura alle 08:41 UTC:
+      `sent = true`, 0 newsletter in coda, 0 campagne create oggi). Letto in produzione: in `scheduled_newsletters` c'e'
       1 riga non inviata, "BLACK SHEEP" programmata per il 2026-06-22 08:00 UTC
       (`id dbecb1d0-2913-4eb0-851f-38638863a388`, `sent = false`); il primo giro del cron l'avrebbe
       mandata a tutti i 2.671 confermati. Non e' partita (0 campagne create oggi) e in tutto lo
       storico non esiste nessuna campagna con `source = 'scheduled'`: **il cron delle newsletter
       programmate non ha mai funzionato** e la newsletter di giugno e' rimasta in coda per tre mesi
-      e mezzo. Da fare, in quest'ordine: (1) neutralizzare la riga nel SQL editor di Supabase:
-      `update scheduled_newsletters set sent = true where id = 'dbecb1d0-2913-4eb0-851f-38638863a388';`
-      (la riga resta, marcata come gestita); (2) rimettere
-      `{ "path": "/api/cron/send-scheduled", "schedule": "0 8 * * *" }` in `crons` di
-      `apps/newsletter/vercel.json`; (3) rideployare con `.scriptsdeploy-prod.ps1`. Da valutare in
-      Parcheggio: oggi nessun limite di ritardo, una programmazione dimenticata parte quando il cron
-      torna a funzionare, anche mesi dopo.
+      e mezzo. Risolto con `update scheduled_newsletters set sent = true where id = 'dbecb1d0-...';`
+      (la riga resta, marcata come gestita) e con il cron rimesso in `crons` di
+      `apps/newsletter/vercel.json`. Da valutare in Parcheggio: oggi nessun limite di ritardo, una
+      programmazione dimenticata parte quando il cron torna a funzionare, anche mesi dopo.
+- [ ] **Verificare la prima esecuzione di `send-scheduled`** (08:00 UTC, puo' partire fino alle
+      08:59; la prima volta puo' essere domani): Vercel, Settings, Cron Jobs, "View Logs" del job,
+      200 atteso con `scheduled: []`. Con la coda vuota non invia nulla.
 - [ ] **Prime esecuzioni dei cron attivi, mai provate** (letto in produzione il 2026-10-06):
       `send-followups` (10:00 UTC, puo' partire fino alle 10:59) scrivera' a 115 pending con meno di 3
       solleciti, 50 dei quali pending da oltre 14 giorni; altri 238 pending hanno gia' 3 solleciti.

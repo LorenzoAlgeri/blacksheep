@@ -34,6 +34,19 @@ describe("vercel.json", () => {
     }
   });
 
+  it("declares the three jobs the product relies on", () => {
+    // send-scheduled was taken out for a few hours (2026-10-06) so the first run
+    // would not mail a months-old newsletter left in the queue. Dropping any job
+    // again has to be a deliberate edit of this list, not a silent one.
+    const paths = (vercelConfig.crons ?? []).map((c) => c.path).sort();
+
+    expect(paths).toEqual([
+      "/api/cron/expire-pending",
+      "/api/cron/send-followups",
+      "/api/cron/send-scheduled",
+    ]);
+  });
+
   it("runs the functions next to the database (Supabase eu-west-1, Dublin)", () => {
     // Functions default to iad1 (Washington): every query crossed the Atlantic,
     // +0.1-0.5 s each, several per request. Necessary but NOT sufficient: on this
