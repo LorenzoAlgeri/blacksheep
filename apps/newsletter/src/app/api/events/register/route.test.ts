@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("next/server", () => ({
   NextRequest: class MockNextRequest extends Request {
@@ -13,10 +13,14 @@ const { state } = vi.hoisted(() => ({
     eventResponse: { data: null as unknown, error: null as unknown },
     subscriberResponse: { data: null as unknown, error: null as unknown },
     subscriberUpdateResponse: { error: null as unknown },
-    insertResponse: { error: null as unknown },
+    insertResponse: { error: null as unknown } as { data?: unknown; error: unknown },
     registrationCountResponse: { count: 0 as number | null, error: null as unknown },
     sendResponse: { error: null as unknown },
+    /** One-shot responses served before sendResponse; an Error is thrown instead. */
+    sendQueue: [] as unknown[],
     sendCalls: [] as unknown[],
+    /** Second argument of every emails.send call (where the idempotency key lives). */
+    sendOptions: [] as unknown[],
     updatePayloads: [] as Record<string, unknown>[],
   },
 }));
@@ -67,9 +71,11 @@ vi.mock("@/lib/supabase", () => {
 vi.mock("@/lib/resend", () => ({
   getResend: () => ({
     emails: {
-      send: vi.fn((args: unknown) => {
+      send: vi.fn((args: unknown, options?: unknown) => {
         state.sendCalls.push(args);
-        return Promise.resolve(state.sendResponse);
+        state.sendOptions.push(options);
+        const next = state.sendQueue.length > 0 ? state.sendQueue.shift() : state.sendResponse;
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
       }),
     },
   }),
@@ -89,7 +95,9 @@ beforeEach(async () => {
   state.insertResponse = { data: { id: "33333333-3333-4333-8333-333333333333" }, error: null };
   state.registrationCountResponse = { count: 0, error: null };
   state.sendResponse = { error: null };
+  state.sendQueue = [];
   state.sendCalls = [];
+  state.sendOptions = [];
   state.updatePayloads = [];
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
@@ -540,5 +548,134 @@ describe("POST /api/events/register — capacity", () => {
     const json = await res.json();
 
     expect(json.status).toBe("registered");
+  });
+});
+
+describe("POST /api/events/register — email delivery", () => {
+  const registrationId = "33333333-3333-4333-8333-333333333333";
+  const subscriberId = "11111111-1111-4111-8111-111111111111";
+  const rateLimited = { error: { statusCode: 429, name: "rate_limit_exceeded", message: "slow" } };
+  const serverError = { error: { statusCode: 500, name: "internal_server_error", message: "x" } };
+  const invalid = { error: { statusCode: 422, name: "validation_error", message: "bad to" } };
+
+  beforeEach(() => {
+    // Only the retry back-off is faked; everything else keeps real time.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.eventResponse = { data: { ...validEvent, slug: "monday-club-night" }, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: subscriberId,
+        name: "Mario",
+        status: "confirmed",
+        token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        gender: "male",
+        phone: "+393330000000",
+      },
+      error: null,
+    };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function register(ip: string): Promise<Response> {
+    const pending = POST(makeRequest(validBody, ip));
+    await vi.runAllTimersAsync();
+    return pending;
+  }
+
+  it("retries a rate-limited send and still answers registered", async () => {
+    state.sendQueue = [rateLimited];
+
+    const res = await register("6.6.6.1");
+    const json = await res.json();
+
+    expect(state.sendCalls).toHaveLength(2);
+    expect(json.status).toBe("registered");
+  });
+
+  it("sends every attempt with the same idempotency key, so a retry cannot duplicate the pass", async () => {
+    state.sendQueue = [serverError, serverError];
+
+    await register("6.6.6.2");
+
+    expect(state.sendOptions).toHaveLength(3);
+    expect(state.sendOptions).toEqual(
+      Array(3).fill({ idempotencyKey: `event-pass/${registrationId}` }),
+    );
+  });
+
+  it("does not retry a validation error from Resend", async () => {
+    state.sendQueue = [invalid];
+
+    const res = await register("6.6.6.3");
+
+    expect(state.sendCalls).toHaveLength(1);
+    expect((await res.json()).status).toBe("registered");
+  });
+
+  it("keeps the registration and the unchanged answer when Resend keeps failing", async () => {
+    state.sendQueue = [serverError, serverError, serverError];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await register("6.6.6.4");
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toMatchObject({
+      status: "registered",
+      eventTitle: validEvent.title,
+      guestName: "Mario",
+      passUrl: expect.stringContaining("/api/events/pass?pass="),
+    });
+    expect(state.sendCalls).toHaveLength(3);
+  });
+
+  it("logs a definitive failure with attempts and error code, never the full address", async () => {
+    state.sendQueue = [serverError, serverError, serverError];
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await register("6.6.6.5");
+
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    const [message, details] = errorLog.mock.calls[0];
+    expect(message).toContain("[EVENTS_REGISTER]");
+    expect(details).toMatchObject({ attempts: 3, statusCode: 500, code: "internal_server_error" });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("user@example.com");
+  });
+
+  it("survives a send that throws on every attempt", async () => {
+    state.sendQueue = [
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    ];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await register("6.6.6.6");
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe("registered");
+    expect(state.sendCalls).toHaveLength(3);
+  });
+
+  it("does not log anything when the email goes out", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await register("6.6.6.7");
+
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a subscriber+event key when the insert returns no row id", async () => {
+    state.insertResponse = { data: null, error: null };
+
+    await register("6.6.6.8");
+
+    expect(state.sendOptions).toEqual([
+      { idempotencyKey: `event-pass/${subscriberId}/${validEvent.id}` },
+    ]);
   });
 });

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { eventRegisterSchema } from "@/lib/validations";
 import { getSupabase } from "@/lib/supabase";
 import { getResend } from "@/lib/resend";
+import { sendWithRetry } from "@/lib/send-with-retry";
 import { rateLimitEventRegister } from "@/lib/rate-limit";
 import { isAllowedOrigin } from "@/lib/origin-check";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
@@ -226,11 +227,13 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Errore interno." }, { status: 500 });
   }
 
-  // 5. Send confirmation email (failure here does not roll back the registration)
+  // 5. Send confirmation email. The registration is committed, so a failure here
+  //    is logged and never rolled back; the screen already offers the pass.
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const unsubscribeUrl = `${siteUrl}/api/unsubscribe?token=${subscriber.token}`;
 
-  const { error: emailError } = await getResend().emails.send({
+  const resend = getResend();
+  const emailPayload = {
     from: process.env.RESEND_FROM_EMAIL ?? "BLACK SHEEP <noreply@blacksheep.community>",
     replyTo: process.env.REPLY_TO_EMAIL ?? undefined,
     to: email,
@@ -245,11 +248,26 @@ export async function POST(request: NextRequest) {
       unsubscribeUrl,
       siteUrl,
     }),
-  });
+  };
+  // Same key on every attempt: a retry after a 5xx or a dropped connection may
+  // follow a message that was in fact delivered, and must not send it twice.
+  const idempotencyKey = insertedRegistration?.id
+    ? `event-pass/${insertedRegistration.id}`
+    : `event-pass/${subscriber.id}/${event.id}`;
 
-  if (emailError) {
-    console.error("[EVENTS_REGISTER] Resend error:", emailError);
-    // Registration is committed; the email failure is best-effort
+  const emailResult = await sendWithRetry(() =>
+    resend.emails.send(emailPayload, { idempotencyKey }),
+  );
+
+  if (emailResult.error) {
+    // No address and no provider message: both can contain it.
+    console.error("[EVENTS_REGISTER] Pass email not sent", {
+      attempts: emailResult.attempts,
+      statusCode: emailResult.error.statusCode ?? null,
+      code: emailResult.error.name ?? null,
+      subscriberId: subscriber.id,
+      eventId: event.id,
+    });
   }
 
   return Response.json({

@@ -144,6 +144,21 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       a `/newsletter` (redirect temporaneo). Il link alla privacy nel dialog di iscrizione a una
       serata puntava a `/privacy` senza basePath e finiva in un 404: ora usa il basePath.
 
+- [x] **Email dopo la registrazione: un errore di Resend veniva solo loggato** e la persona vedeva
+      "registrato" senza ricevere nulla, senza retry e senza traccia. Ora retry in linea (2
+      tentativi, solo su 429, 5xx o errore di rete, con chiave di idempotenza contro i doppioni) e
+      l'email "Sei in lista" dopo la conferma include il pass. **Non e' provato che Resend fallisca
+      in produzione**: controllare in resend.com/emails le persone che hanno segnalato il problema
+      (nessuna riga = non partita; "Delivered" = spam o promozioni) e il piano in /settings/usage.
+- [ ] Il bottone "ISCRIVITI" della newsletter (`register-from-email`) non manda nessuna email e la
+      pagina di arrivo promette un promemoria che nessun codice invia. Decisione di Lorenzo: mandare
+      l'email (consuma quota Resend) o correggere il testo.
+- [ ] "Gia' registrato" non rimanda il pass. Opzione sicura: rimandare l'email all'indirizzo
+      registrato (e' gia' aperto qui sopra come bottone sulla schermata "GIA' IN LISTA").
+- [ ] Rate limiter in memoria (3/min su `register-and-subscribe`, 5/min su `register`, per IP e per
+      istanza): cambiare le soglie solo se i log Vercel mostrano 429 reali (su Hobby i log durano
+      1 ora: guardarli subito dopo un picco).
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"
