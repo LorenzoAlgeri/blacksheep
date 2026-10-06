@@ -13,7 +13,8 @@
 
 Aggiornato: 2026-10-06. **Deploy eseguito il 2026-09-20 e di nuovo il 2026-10-06** (SHA `0d65359`:
 fix di scanner, form, cron, header ed email; poi `ba8af7c`: regione `dub1` e rewrite dei cron;
-nessuna migrazione e nessuna variabile nuova). Rollback
+poi `966c9e4`: re-iscrizione e `expire-pending` a blocchi, in produzione come
+`dpl_EHLR46aDyo32q2n5Xcj66qhuEGoH`; nessuna migrazione e nessuna variabile nuova). Rollback
 al deploy precedente: `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`.
 
 ---

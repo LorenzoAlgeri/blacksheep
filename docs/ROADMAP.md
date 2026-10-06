@@ -167,9 +167,9 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       telefono o un account): scanner da Android e da iPhone, iscrizione di un vecchio profilo senza
       genere e telefono, arrivo dell'email col pass dopo la conferma. Per tornare indietro:
       `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`
-      (il deploy del 2026-09-20). Nello stesso giorno sono seguiti due deploy per regione e cron:
-      in produzione ora c'e' `dpl_HRjzHWt2HLBYxvDdAm8nLdWa2jNJ` (SHA `ba8af7c`, con
-      `--regions dub1`).
+      (il deploy del 2026-09-20). Nello stesso giorno sono seguiti altri deploy (regione, cron,
+      re-iscrizione): in produzione ora c'e' `dpl_EHLR46aDyo32q2n5Xcj66qhuEGoH` (SHA `966c9e4`,
+      con `--regions dub1`), verificato dal vivo il 2026-10-06 09:24 UTC.
 - [x] **Le funzioni Vercel giravano a Washington (`iad1`) con il DB in Irlanda**: ogni query
       attraversava l'Atlantico (+0,1-0,5 s l'una, e un'iscrizione ne fa 4-7). Regione del DB
       confermata da Lorenzo il 2026-10-06 (Supabase: West EU, Irlanda, `eu-west-1`); `dub1` e'
