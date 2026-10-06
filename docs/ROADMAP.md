@@ -116,6 +116,14 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       resta immediato. **Provato solo in test con camera finta: serve la prova sul campo con due
       telefoni** (QR fermo, QR che esce e rientra, due persone di fila).
 
+- [x] **Form evento: vicolo cieco per chi non ha ne' genere ne' telefono** (247 su 2.668 confermati
+      al 2026-10-05, query di Lorenzo). Dopo la scelta del genere il server chiedeva il telefono e
+      il client rispondeva "Risposta non riconosciuta.": si doveva ricominciare da capo. Ora passa
+      al dialog del telefono. Nato con il telefono obbligatorio del 2026-09-20.
+- [ ] Il form evento riappare vuoto dopo ogni errore (`EventRegistrationFlow.tsx`: lo stato
+      `submitting`/`error` smonta il dialog e si riscrivono i dati). Tocca la UI: da decidere con
+      Lorenzo.
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"

@@ -199,6 +199,11 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               eventDate: json.eventDate,
             });
             break;
+          case "phone_required":
+            // The server saved the gender and now needs a number. Same state the
+            // first call lands in, so the phone dialog takes over.
+            setState({ kind: "phone_required", email, emailConfirmation });
+            break;
           default:
             setState({ kind: "error", message: "Risposta non riconosciuta." });
         }

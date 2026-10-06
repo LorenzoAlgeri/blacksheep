@@ -192,4 +192,43 @@ describe("EventRegistrationFlow — phone gate", () => {
       expect(body.phone).toBe("+393331234567");
     });
   });
+
+  // Legacy subscriber with neither gender nor phone on file: one pass through the form,
+  // two follow-up questions, no dead end in between.
+  it("walks gender -> phone -> success for a subscriber missing both", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Donna/i })).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    // The gender answer is followed by the phone dialog, not by an error.
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+    expect(screen.queryByText(/Risposta non riconosciuta/i)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /CI SEI/i })).toBeInTheDocument();
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const genderBody = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(genderBody).toMatchObject({ email: "user@example.com", gender: "female" });
+    const phoneBody = JSON.parse(mockFetch.mock.calls[2][1].body as string);
+    expect(phoneBody).toMatchObject({ email: "user@example.com", phone: "+393331234567" });
+  });
 });

@@ -338,6 +338,74 @@ describe("useEventRegistration", () => {
     });
     expect(result.current.state.kind).toBe("error");
   });
+
+  // A confirmed subscriber with neither gender nor phone on file: the server saves the
+  // gender and only then asks for the number, so the gender answer can come back as
+  // `phone_required`.
+  it("submitGender() moves to phone_required when the server then asks for a number", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitGender("female" as Gender);
+    });
+
+    expect(result.current.state).toEqual({
+      kind: "phone_required",
+      email: "user@example.com",
+      emailConfirmation: "user@example.com",
+    });
+  });
+
+  it("submitPhone() completes the registration after gender_required then phone_required", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Black Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitGender("female" as Gender);
+    });
+    await act(async () => {
+      await result.current.submitPhone("+393331234567", undefined);
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const phoneCallBody = JSON.parse(mockFetch.mock.calls[2][1].body as string);
+    expect(phoneCallBody).toMatchObject({
+      email: "user@example.com",
+      emailConfirmation: "user@example.com",
+      phone: "+393331234567",
+    });
+    expect(result.current.state.kind).toBe("registered");
+  });
+
+  it("submitGender() on network error transitions to error state", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockRejectedValueOnce(new Error("Network down"));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitGender("female" as Gender);
+    });
+    expect(result.current.state.kind).toBe("error");
+  });
 });
 
 // ---------------------------------------------------------------------------
