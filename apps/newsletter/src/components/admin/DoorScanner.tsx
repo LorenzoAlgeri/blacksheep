@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { basePath } from "@/lib/base-path";
 import { buildGuestIndex, matchScan, type GuestEntry, type ScanResult } from "@/lib/checkin-scan";
 import { createQrDetector } from "@/lib/qr-reader";
+import { createScanGate } from "@/lib/scan-gate";
 import {
   dropSyncedScans,
   enqueueScan,
@@ -38,6 +39,15 @@ type ScanFeedback = {
 };
 
 const storageKey = (eventId: string, kind: "list" | "queue" | "in") => `bs.door.${eventId}.${kind}`;
+
+/** Where a scan came from: the camera repeats itself, a typed code is deliberate. */
+type ScanSource = "camera" | "manual";
+
+/**
+ * A camera re-read of a pass that was let in this recently is the same moment
+ * seen again, not a second person: it must not turn the green screen amber.
+ */
+const SAME_PASS_GRACE_MS = 3000;
 
 function readStored<T>(key: string, fallback: T): T {
   try {
@@ -128,15 +138,36 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const syncingRef = useRef(false);
+  // The camera loop outlives any single render, so what it decides on lives in
+  // refs: handleScan stays the same function and the camera is not restarted.
+  const gateRef = useRef(createScanGate());
+  const scannedRef = useRef<Set<string>>(new Set());
+  const lastOkRef = useRef<{ id: string; at: number } | null>(null);
+  // True while the last code read by the camera was "not on the list".
+  const unlistedInViewRef = useRef(false);
 
   const index = useMemo(() => buildGuestIndex(guests), [guests]);
+  const indexRef = useRef(index);
   const { pending } = summarizeQueue(queue);
+
+  useEffect(() => {
+    indexRef.current = index;
+    // "Not on the list" is only as good as the list. The gate would keep holding
+    // a code that stays in view, so when the list changes let it be judged again.
+    // Only that verdict: a pass already let in must not be read a second time.
+    if (unlistedInViewRef.current) {
+      unlistedInViewRef.current = false;
+      gateRef.current.release();
+    }
+  }, [index]);
 
   // --- device state -------------------------------------------------------
   useEffect(() => {
     setGuests(readStored<GuestEntry[]>(storageKey(eventId, "list"), []));
     setQueue(readStored<QueuedScan[]>(storageKey(eventId, "queue"), []));
-    setScannedNow(new Set(readStored<string[]>(storageKey(eventId, "in"), [])));
+    const inside = new Set(readStored<string[]>(storageKey(eventId, "in"), []));
+    scannedRef.current = inside;
+    setScannedNow(new Set(inside));
   }, [eventId]);
 
   const refreshList = useCallback(async () => {
@@ -197,8 +228,24 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
 
   // --- scanning -----------------------------------------------------------
   const handleScan = useCallback(
-    (raw: string) => {
-      const result = matchScan(raw, index, scannedNow);
+    (raw: string, source: ScanSource) => {
+      const result = matchScan(raw, indexRef.current, scannedRef.current);
+      if (source === "camera") unlistedInViewRef.current = result.status === "unknown";
+
+      if (
+        source === "camera" &&
+        result.status === "already" &&
+        lastOkRef.current?.id === result.guest.registrationId &&
+        Date.now() - lastOkRef.current.at < SAME_PASS_GRACE_MS
+      ) {
+        return;
+      }
+
+      if (result.status === "ok") {
+        // Before any setState: the next frame can be read before React re-renders.
+        scannedRef.current.add(result.guest.registrationId);
+        lastOkRef.current = { id: result.guest.registrationId, at: Date.now() };
+      }
 
       setFeedback({
         status: result.status,
@@ -212,18 +259,17 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
       if (result.status !== "ok") return;
 
       const scannedAt = new Date().toISOString();
-      setScannedNow((current) => {
-        const next = new Set(current).add(result.guest.registrationId);
-        writeStored(storageKey(eventId, "in"), [...next]);
-        return next;
-      });
+      // State only feeds the "entrati" counter; the decision reads scannedRef.
+      const inside = new Set(scannedRef.current);
+      writeStored(storageKey(eventId, "in"), [...inside]);
+      setScannedNow(inside);
       setQueue((current) => {
         const next = enqueueScan(current, { token: result.guest.token, scannedAt });
         writeStored(storageKey(eventId, "queue"), next);
         return next;
       });
     },
-    [eventId, index, scannedNow],
+    [eventId],
   );
 
   useEffect(() => {
@@ -244,7 +290,12 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "environment" },
         });
-        if (stopped) return;
+        if (stopped) {
+          // The screen closed while the permission prompt was open: the cleanup
+          // already ran with no stream to stop, so this one is ours to release.
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
@@ -253,7 +304,8 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         const tick = async () => {
           if (stopped || !videoRef.current) return;
           const value = await detector.detect(videoRef.current);
-          if (value) handleScan(value);
+          if (stopped) return;
+          if (value && gateRef.current.accept(value, Date.now())) handleScan(value, "camera");
           frame = requestAnimationFrame(() => void tick());
         };
         frame = requestAnimationFrame(() => void tick());
@@ -337,7 +389,7 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!manualCode.trim()) return;
-          handleScan(manualCode);
+          handleScan(manualCode, "manual");
           setManualCode("");
         }}
       >

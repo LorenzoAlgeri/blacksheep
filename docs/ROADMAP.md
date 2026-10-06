@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-09-20 (**deploy fatto**, piu' le tre richieste di Lorenzo del 20/09. Prossimo: prova sul campo con due telefoni, prima della serata del 21).
+> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -106,6 +106,15 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       Node.js version changed from 20.x to 24.x", e l'errore di deprecazione e' sparito.
       Verificato dopo il cambio di runtime: landing, privacy, admin/login, /api/health,
       /api/events e /api/config rispondono tutti 200 con dati veri.
+
+- [x] **Doppio scan: "ENTRA" diventava "GIÀ ENTRATO" in una frazione di secondo** (segnalato da
+      Lorenzo, 2026-10-05). Causa: il loop della camera leggeva lo stesso QR a ogni frame; il primo
+      "ok" cambiava `handleScan`, l'effetto camera ripartiva e la prima lettura dopo il riavvio
+      dava "già entrato" sopra il verde. Non c'entrava il database ne' alcun piano a pagamento.
+      Fix in `scan-gate.ts` + `DoorScanner.tsx`: un QR tenuto in vista e' un solo scan, la camera
+      non riparte piu' a ogni ingresso, un ok recente non viene declassato; il campo manuale
+      resta immediato. **Provato solo in test con camera finta: serve la prova sul campo con due
+      telefoni** (QR fermo, QR che esce e rientra, due persone di fila).
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 

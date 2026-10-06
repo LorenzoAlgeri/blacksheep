@@ -12,13 +12,34 @@ const TOKEN_B = signCheckinToken(ID_B, SECRET);
 const TOKEN_C = signCheckinToken(ID_C, SECRET);
 
 const GUESTS: GuestEntry[] = [
-  { registrationId: ID_A, token: TOKEN_A, name: "Mario Rossi", gender: "male", attendedAt: null },
-  { registrationId: ID_B, token: TOKEN_B, name: null, gender: "female", attendedAt: null },
+  {
+    registrationId: ID_A,
+    token: TOKEN_A,
+    name: "Mario Rossi",
+    gender: "male",
+    email: "mario.rossi@test.com",
+    registrationsCount: 3,
+    attendanceCount: 2,
+    attendedAt: null,
+  },
+  {
+    registrationId: ID_B,
+    token: TOKEN_B,
+    name: null,
+    gender: "female",
+    email: null,
+    registrationsCount: null,
+    attendanceCount: null,
+    attendedAt: null,
+  },
   {
     registrationId: ID_C,
     token: TOKEN_C,
     name: "Giulia Bianchi",
     gender: "female",
+    email: "giulia.bianchi@test.com",
+    registrationsCount: 1,
+    attendanceCount: 0,
     attendedAt: "2026-09-15T00:12:00.000Z",
   },
 ];
