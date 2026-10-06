@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import type { Gender } from "@/lib/validations";
 import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
+import { basePath } from "@/lib/base-path";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -258,7 +259,7 @@ export function NoSubscriberDialog({
               <span className="font-body text-xs text-bs-cream/70 group-hover:text-bs-cream transition-colors">
                 Accetto la{" "}
                 <a
-                  href="/privacy"
+                  href={`${basePath}/privacy`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline hover:text-bs-cream"

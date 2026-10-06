@@ -131,6 +131,19 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       una lettura fallisce la newsletter resta "inviata" e non riparte. Trigger per intervenire:
       una newsletter programmata segnata `sent` senza campagna.
 
+- [x] **Header `Permissions-Policy: camera=()`** vietava la fotocamera anche alla stessa origine:
+      Chrome, Edge e Samsung Browser su Android lo applicano e lo scanner avrebbe mostrato
+      "Fotocamera non disponibile" (Safari iOS lo ignora, per questo sull'iPhone non si vedeva).
+      Ora `camera=(self)`; microfono e il resto restano vietati.
+- [ ] **Verificare l'header sulla pagina scan in produzione** (DevTools, Network, il documento
+      `/newsletter/admin/events/<id>/scan`, riga `Permissions-Policy`) e provare lo scanner da
+      Chrome su Android. Il sito pubblico (`apps/website`) emette a sua volta `camera=()` e riscrive
+      `/newsletter` verso questa app: se qualcuno apre lo scanner passando da li', l'header che
+      arriva e' quello del sito.
+- [x] `https://newsletter.blacksheep-community.com/` (senza `/newsletter`) rispondeva 404: ora porta
+      a `/newsletter` (redirect temporaneo). Il link alla privacy nel dialog di iscrizione a una
+      serata puntava a `/privacy` senza basePath e finiva in un 404: ora usa il basePath.
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"

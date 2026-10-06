@@ -3,6 +3,10 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NoSubscriberDialog } from "./NoSubscriberDialog";
 
+vi.mock("@/lib/base-path", () => ({
+  basePath: "/newsletter",
+}));
+
 beforeEach(() => {
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function () {
@@ -167,6 +171,17 @@ describe("NoSubscriberDialog — form state", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /ANNULLA/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("links the privacy policy under the app basePath", () => {
+    render(
+      <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={() => {}} />,
+    );
+    // A plain <a> does not get basePath added: "/privacy" alone is a 404.
+    expect(screen.getByRole("link", { name: /privacy policy/i })).toHaveAttribute(
+      "href",
+      "/newsletter/privacy",
+    );
   });
 
   it("CTA button has touch target >= 44px", () => {

@@ -24,11 +24,14 @@ const csp = [
 
 // Permissions-Policy: explicitly deny powerful APIs the app does not use,
 // so a future XSS or sandbox escape can't silently turn them on.
+// The one exception is camera=(self): the door scanner reads QR codes with
+// getUserMedia. "camera=()" would block it even for our own page on
+// Chrome/Edge/Samsung/Android WebView (Safari iOS ignores the directive).
 const permissionsPolicy = [
   "accelerometer=()",
   "ambient-light-sensor=()",
   "autoplay=()",
-  "camera=()",
+  "camera=(self)",
   "display-capture=()",
   "encrypted-media=()",
   "fullscreen=(self)",
@@ -51,6 +54,18 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
   output: "standalone",
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        // The app only exists under basePath, so the bare domain would 404.
+        // basePath:false stops Next from prefixing source and destination.
+        source: "/",
+        destination: basePath,
+        permanent: false,
+        basePath: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

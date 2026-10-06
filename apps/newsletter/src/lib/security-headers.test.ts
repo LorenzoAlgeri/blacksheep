@@ -15,6 +15,16 @@ async function getRootHeaders(): Promise<Record<string, string>> {
   return out;
 }
 
+// "camera=(self), geolocation=()" -> Map { camera => "(self)", geolocation => "()" }
+function parsePolicy(value: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const part of value.split(",")) {
+    const [name, allowlist] = part.trim().split("=");
+    out.set(name, allowlist);
+  }
+  return out;
+}
+
 describe("security headers — next.config.ts [SEC-005]", () => {
   it("emits the baseline framing / sniff / referrer / HSTS trio", async () => {
     const h = await getRootHeaders();
@@ -45,15 +55,28 @@ describe("security headers — next.config.ts [SEC-005]", () => {
     const h = await getRootHeaders();
     const pp = h["Permissions-Policy"];
 
-    for (const directive of [
-      "camera=()",
-      "microphone=()",
-      "geolocation=()",
-      "payment=()",
-      "usb=()",
-    ]) {
+    for (const directive of ["microphone=()", "geolocation=()", "payment=()", "usb=()"]) {
       expect(pp).toContain(directive);
     }
+  });
+
+  it("lets the door scanner use the camera on our own origin only", async () => {
+    const h = await getRootHeaders();
+    const pp = parsePolicy(h["Permissions-Policy"]);
+
+    // "camera=()" blocks getUserMedia even for the page itself on Chrome/Edge/
+    // Samsung/Android WebView; Safari iOS ignores it, so the bug hides on iPhone.
+    expect(pp.get("camera")).toBe("(self)");
+  });
+
+  it("opens nothing beyond the camera and fullscreen on our own origin", async () => {
+    const h = await getRootHeaders();
+    const pp = parsePolicy(h["Permissions-Policy"]);
+
+    const allowed = [...pp].filter(([, allowlist]) => allowlist !== "()").map(([name]) => name);
+    expect(allowed.sort()).toEqual(["camera", "fullscreen"]);
+    // The scanner needs video only: audio capture stays off.
+    expect(pp.get("microphone")).toBe("()");
   });
 
   it("emits Cross-Origin-Opener-Policy and disables DNS prefetch", async () => {
