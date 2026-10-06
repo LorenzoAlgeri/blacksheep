@@ -159,6 +159,18 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       istanza): cambiare le soglie solo se i log Vercel mostrano 429 reali (su Hobby i log durano
       1 ora: guardarli subito dopo un picco).
 
+- [x] **Deploy dei fix del 2026-10-05 in produzione il 2026-10-06** (SHA `0d65359`, deploy
+      `dpl_5YxTzNPsUgvS6xXhG3k9ho9PsZhJ`; nessuna migrazione, nessuna variabile nuova). Verificato
+      dal vivo: `camera=(self)` su privacy, API e admin/login; `/` risponde 307 verso
+      `/newsletter`; landing, health, events e config rispondono 200. **Non verificato** (serve un
+      telefono o un account): scanner da Android e da iPhone, iscrizione di un vecchio profilo senza
+      genere e telefono, arrivo dell'email col pass dopo la conferma. Per tornare indietro:
+      `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`
+      (il deploy del 2026-09-20).
+- [ ] Le funzioni Vercel girano ancora a Washington (`iad1`) con il DB in Irlanda: aggiungere
+      `"regions": ["dub1"]` a `apps/newsletter/vercel.json` dopo aver confermato la regione del DB in
+      Supabase (Project Settings, General) e che `dub1` sia valido sul piano in uso.
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"

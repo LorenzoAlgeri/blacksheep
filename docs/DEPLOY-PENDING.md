@@ -11,7 +11,9 @@
 > deploy e' `vercel login`. Il progetto e' gia' collegato (`.vercel/project.json`).
 > Il branch di lavoro è `feat/blacksheep-list`.
 
-Aggiornato: 2026-09-20. **Deploy eseguito il 2026-09-20.**
+Aggiornato: 2026-10-06. **Deploy eseguito il 2026-09-20 e di nuovo il 2026-10-06** (SHA `0d65359`:
+fix di scanner, form, cron, header ed email; nessuna migrazione e nessuna variabile nuova). Rollback
+al deploy precedente: `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`.
 
 ---
 
