@@ -5,6 +5,7 @@ import { getResend } from "@/lib/resend";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
 import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { optInRestartFields } from "@/lib/opt-in";
 
 export async function POST(request: NextRequest) {
   const supabase = getSupabase();
@@ -82,7 +83,8 @@ export async function POST(request: NextRequest) {
   if (phone) contactFields.phone = phone;
   if (instagram) contactFields.instagram_handle = instagram;
 
-  // Insert or update subscriber (for new or unsubscribed users)
+  // Insert or update subscriber (for new, unsubscribed or expired users). A fresh
+  // confirmation email is a new opt-in, so the sunset/follow-up cycle restarts.
   const { data: subscriber, error: dbError } = await supabase
     .from("subscribers")
     .upsert(
@@ -92,6 +94,7 @@ export async function POST(request: NextRequest) {
         gender,
         ...contactFields,
         status: "pending",
+        ...optInRestartFields(),
         subscribed_ip: subscribedIp,
         subscribed_user_agent: subscribedUserAgent,
         consent_version: consentVersion,

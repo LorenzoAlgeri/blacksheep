@@ -53,9 +53,10 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       Supabase tronca le risposte REST a 1000 righe: con 2.182 confermati, 1.182 non venivano
       nemmeno registrati come destinatari della campagna. Stesso difetto su lista alla porta ed
       export. Risolto con `src/lib/fetch-all-rows.ts` (2026-09-19).
-- [ ] Ricontrollare a mano le campagne gia' inviate: i destinatari mancanti non sono "falliti",
+- [x] Ricontrollare a mano le campagne gia' inviate: i destinatari mancanti non sono "falliti",
       semplicemente non esistono nello storico. Se una comunicazione importante e' partita solo a
-      1000 persone, va rimandata al resto della lista.
+      1000 persone, va rimandata al resto della lista. **Controllate il 2026-10-06** (sei campagne
+      ferme a 1000, dal 2026-08-10 al 2026-09-14): Lorenzo ha deciso di non rimandarle.
 
 - [x] **Deploy in produzione eseguito il 2026-09-20.** Schema allineato (17 colonne su
       `subscribers`, tutte presenti), `QR_SIGNING_SECRET` creata, build remota verde.
@@ -202,17 +203,36 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       La quota Resend non e' un problema: la campagna del 2026-10-05 ha consegnato 2.670 email in
       un giorno, impossibile sul piano Free. `expire-pending` (04:00 UTC) segnera' scaduti i 288
       pending oltre i 14 giorni, se la migrazione `20260831` e' applicata ("scaduti" oggi e' 0, il
-      che non lo prova). Difetto noto: chi si re-iscrive dopo essere stato `unsubscribed` o
-      `expired` tiene il vecchio `subscribed_at` e viene riscaduto prima di confermare
-      (`src/lib/sunset.ts:28-37`; `subscribe/route.ts` e `register-and-subscribe/route.ts` non lo
-      aggiornano).
+      che non lo prova). Il difetto che li riscadeva dopo la re-iscrizione e' corretto (vedi sotto).
+- [x] **Chi si re-iscrive non viene piu' riscaduto prima di confermare** (2026-10-06;
+      `opt-in.ts`, `subscribe/route.ts`, `register-and-subscribe/route.ts`,
+      `resend-confirmation/route.ts`). Gli upsert che rimettono a `pending` e mandano una nuova
+      conferma ora riavviano `subscribed_at` (i 14 giorni) e, per persone nuove, `unsubscribed` o
+      `expired`, azzerano anche i solleciti. Per chi e' gia' `pending` (nuova registrazione a un
+      evento, "Reinvia") riparte solo `subscribed_at`: i solleciti restano al loro conto, cosi'
+      nessuno puo' tenere vivo un indirizzo altrui rimandando il form. Prima il cron lo riscadeva
+      la notte dopo e il link di conferma rispondeva "invalid".
+- [x] **`expire-pending` indurito prima della sua prima esecuzione** (domani 04:00 UTC, 288
+      righe): update a blocchi da 100 id (l'elenco viaggia nell'URL: con 200 restavano circa 500
+      caratteri di margine sugli 8 KB di un gateway e un errore avrebbe dato 500 ogni notte),
+      guardia `status = 'pending'` su ogni blocco (chi conferma a meta' giro non viene scaduto) e
+      conteggio delle sole righe davvero cambiate.
+- [ ] Minori emersi dalla revisione, da valutare: `/api/subscribe` ignora l'errore della ricerca
+      iniziale (`.single()`): un errore transitorio su una riga `blocked` o `confirmed` la farebbe
+      arrivare all'upsert e la rimetterebbe a `pending`; l'invio manuale dei solleciti dall'admin e il
+      conteggio "pronti" usano `created_at` invece di `subscribed_at`, quindi una persona
+      re-iscritta risulta subito pronta; `expire-pending` non protegge una riga il cui
+      `subscribed_at` viene rinnovato nei pochi secondi fra la select e l'update.
 - [x] **Deploy `dpl_7aV9...` verificato dal vivo il 2026-10-06 08:36 UTC**: funzioni a `[dub1]`, API
       servite da `dub1`, pagine 200, `/` 307, `/api/cron/send-followups` senza credenziali 401,
       nessun errore 5xx nei log dell'ultima mezz'ora.
-- [ ] Le campagne manuali del 2026-08-10, 08-17, 08-24, 08-31, 09-07 e 09-14 hanno
+- [x] Le campagne manuali del 2026-08-10, 08-17, 08-24, 08-31, 09-07 e 09-14 hanno
       `recipient_count` 1000: arrivarono ai primi 1000 iscritti (il tetto di Supabase, risolto il
-      2026-09-19). La prima completa e' quella del 2026-10-05 (2.670). Decidere se rimandare a chi
-      non le ha ricevute (vedi "Ricontrollare a mano le campagne gia' inviate").
+      2026-09-19). La prima completa e' quella del 2026-10-05 (2.670). **Decisione di Lorenzo,
+      2026-10-06: non si rimandano, "ormai sono andate".** Chiude anche "Ricontrollare a mano le
+      campagne gia' inviate".
+- [x] Solleciti di `send-followups` del 2026-10-06 (115 pending): **Lorenzo ha scelto di lasciare il
+      cron attivo.**
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 

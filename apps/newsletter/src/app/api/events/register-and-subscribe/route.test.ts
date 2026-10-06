@@ -458,6 +458,86 @@ describe("POST /api/events/register-and-subscribe — capacity", () => {
   });
 });
 
+// A re-subscription is a NEW opt-in: it must restart the sunset / follow-up
+// cycle, otherwise the cron expires the person (old subscribed_at) before they
+// can confirm and the confirm link answers "invalid".
+describe("POST /api/events/register-and-subscribe — opt-in cycle restart", () => {
+  const FIXED_NOW = "2026-10-07T10:00:00.000Z";
+  const staleRow = {
+    id: "sub-old",
+    name: "Mario",
+    token: "tok-old",
+    gender: "male",
+    subscribed_at: "2025-01-01T00:00:00.000Z",
+    follow_up_count: 3,
+    follow_up_last_sent_at: "2025-02-01T00:00:00.000Z",
+  };
+
+  beforeEach(() => {
+    // Only Date is faked: promises and timers keep running for real.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(FIXED_NOW));
+    state.eventResponse = { data: validEvent, error: null };
+    state.upsertResponse = { data: { id: "sub-1", token: "tok-1" }, error: null };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["a brand-new subscriber", null],
+    ["an unsubscribed subscriber", { ...staleRow, status: "unsubscribed" }],
+    ["an expired subscriber", { ...staleRow, status: "expired" }],
+  ])("restarts the whole cycle for %s", async (_label, existing) => {
+    state.subscriberResponse = { data: existing, error: null };
+
+    await POST(makeRequest(validBody, `8.8.0.${Math.random()}`));
+
+    expect(state.upsertPayloads).toHaveLength(1);
+    expect(state.upsertPayloads[0]).toMatchObject({
+      status: "pending",
+      subscribed_at: FIXED_NOW,
+      follow_up_count: 0,
+      follow_up_last_sent_at: null,
+    });
+  });
+
+  // Someone already pending keeps their follow-up history: this form needs no
+  // login, so if a re-submit zeroed the counters, anyone who knows an address
+  // could resubmit it every 49h to make the cron send reminders with no cap.
+  // The columns are left OUT of the payload (not set to a value): a column
+  // missing from a PostgREST upsert is left as it is in the DB on conflict.
+  it("for someone already pending, restarts only subscribed_at and leaves the follow-up counters alone", async () => {
+    state.subscriberResponse = { data: { ...staleRow, status: "pending" }, error: null };
+
+    await POST(makeRequest(validBody, `8.8.2.${Math.random()}`));
+
+    expect(state.upsertPayloads).toHaveLength(1);
+    const payload = state.upsertPayloads[0];
+    expect(payload).toMatchObject({ status: "pending", subscribed_at: FIXED_NOW });
+    expect(payload).not.toHaveProperty("follow_up_count");
+    expect(payload).not.toHaveProperty("follow_up_last_sent_at");
+  });
+
+  // Characterization: these already pass, they guard the rows that must never be
+  // rewritten by an opt-in restart.
+  it.each([
+    ["confirmed", { ...staleRow, status: "confirmed" }],
+    ["blocked", { ...staleRow, status: "blocked" }],
+  ])("characterization: never restarts the cycle of a %s subscriber", async (_label, existing) => {
+    state.subscriberResponse = { data: existing, error: null };
+
+    await POST(makeRequest(validBody, `8.8.1.${Math.random()}`));
+
+    expect(state.upsertPayloads).toHaveLength(0);
+    const touchedCycle = state.updatePayloads.some(
+      (p) => "subscribed_at" in p || "follow_up_count" in p || "status" in p,
+    );
+    expect(touchedCycle).toBe(false);
+  });
+});
+
 describe("POST /api/events/register-and-subscribe — pass email to a confirmed subscriber", () => {
   const registrationId = "33333333-3333-4333-8333-333333333333";
   const subscriberId = "11111111-1111-4111-8111-111111111111";

@@ -14,6 +14,13 @@ import { isExpiredPending, SUNSET_AFTER_DAYS, type SunsetCandidate } from "@/lib
 
 const BATCH_LIMIT = 1000;
 
+/**
+ * The ids of an `in` list travel in the request URL (~37 characters each) and a
+ * gateway refuses one that grows too long, around 8 KB. 100 ids is ~3.7 KB; the
+ * guestlist route uses 200, which leaves only about 500 characters of margin.
+ */
+const ID_CHUNK = 100;
+
 type PendingRow = SunsetCandidate & { id: string };
 
 export async function GET(request: Request) {
@@ -54,20 +61,35 @@ export async function GET(request: Request) {
     return Response.json({ expired: 0, scanned: data.length, windowDays: SUNSET_AFTER_DAYS });
   }
 
-  const { error: updateError } = await supabase
-    .from("subscribers")
-    .update({ status: "expired" })
-    .in("id", expiredIds);
+  // Blocks, not one big `in`: every id lands in the request URL. A failed block
+  // leaves the earlier ones committed; the job is idempotent, so the next run
+  // simply picks up whatever is still pending.
+  let expired = 0;
+  for (let i = 0; i < expiredIds.length; i += ID_CHUNK) {
+    const chunk = expiredIds.slice(i, i + ID_CHUNK);
 
-  if (updateError) {
-    console.error("[CRON] expire-pending update error:", updateError.message);
-    return Response.json({ error: "Errore database", code: "DB_ERROR" }, { status: 500 });
+    // The status guard keeps someone who confirms between the select above and
+    // this update from being expired; .select() returns only the rows that were
+    // really changed, which is what gets counted.
+    const { data: updated, error: updateError } = await supabase
+      .from("subscribers")
+      .update({ status: "expired" })
+      .in("id", chunk)
+      .eq("status", "pending")
+      .select("id");
+
+    if (updateError) {
+      console.error("[CRON] expire-pending update error:", updateError.message);
+      return Response.json({ error: "Errore database", code: "DB_ERROR" }, { status: 500 });
+    }
+
+    expired += updated?.length ?? 0;
   }
 
-  console.info(`[CRON] expire-pending: ${expiredIds.length} iscritti marcati 'expired'`);
+  console.info(`[CRON] expire-pending: ${expired} iscritti marcati 'expired'`);
 
   return Response.json({
-    expired: expiredIds.length,
+    expired,
     scanned: data.length,
     windowDays: SUNSET_AFTER_DAYS,
   });

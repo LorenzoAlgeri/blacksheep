@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("next/server", () => ({
   NextRequest: class MockNextRequest extends Request {
@@ -13,7 +13,12 @@ const { state } = vi.hoisted(() => ({
     subscriberResponse: { data: null as unknown },
     siteConfigResponse: { data: null as unknown },
     sendResponse: { error: null as unknown },
+    updateResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
+    /** Every subscribers.update(): payload plus the .eq() filters chained on it. */
+    updates: [] as { payload: Record<string, unknown>; filters: [string, unknown][] }[],
+    /** "send" / "update" in the order the route issued them. */
+    callOrder: [] as string[],
   },
 }));
 
@@ -23,6 +28,21 @@ vi.mock("@/lib/supabase", () => {
     eq: vi.fn(() => subscriberBuilder),
     maybeSingle: vi.fn(() => Promise.resolve(state.subscriberResponse)),
     single: vi.fn(() => Promise.resolve(state.siteConfigResponse)),
+    update: vi.fn((payload: Record<string, unknown>) => {
+      const call = { payload, filters: [] as [string, unknown][] };
+      state.updates.push(call);
+      state.callOrder.push("update");
+      const chain = {
+        eq: vi.fn((column: string, value: unknown) => {
+          call.filters.push([column, value]);
+          return chain;
+        }),
+        // Like the real supabase builder, the chain is awaitable.
+        then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+          Promise.resolve(state.updateResponse).then(resolve, reject),
+      };
+      return chain;
+    }),
   };
   return {
     getSupabase: () => ({
@@ -36,6 +56,7 @@ vi.mock("@/lib/resend", () => ({
     emails: {
       send: vi.fn((args: unknown) => {
         state.sendCalls.push(args);
+        state.callOrder.push("send");
         return Promise.resolve(state.sendResponse);
       }),
     },
@@ -51,7 +72,10 @@ beforeEach(async () => {
   state.subscriberResponse = { data: null };
   state.siteConfigResponse = { data: null };
   state.sendResponse = { error: null };
+  state.updateResponse = { error: null };
   state.sendCalls = [];
+  state.updates = [];
+  state.callOrder = [];
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
 });
@@ -160,5 +184,90 @@ describe("POST /api/events/resend-confirmation", () => {
     const localPOST = mod.POST as unknown as typeof POST;
     const res = await localPOST(makeRequest({ email: "u@test.com" }, "10.0.0.8"));
     expect(res.status).toBe(404);
+  });
+});
+
+// A resend is a fresh chance to confirm: if the sunset clock kept running from
+// the original signup, someone pressing "Reinvia" on day 13 would be expired by
+// the nightly cron and the new link would answer "invalid".
+describe("POST /api/events/resend-confirmation — sunset window refresh", () => {
+  const FIXED_NOW = "2026-10-07T10:00:00.000Z";
+  const pendingRow = { id: "sub-42", name: "Mario", status: "pending", token: "t-pending" };
+
+  beforeEach(() => {
+    // Only Date is faked: promises and timers keep running for real.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(FIXED_NOW));
+    state.subscriberResponse = { data: pendingRow };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("restarts only subscribed_at, and only after the email has gone out", async () => {
+    const res = await POST(makeRequest({ email: "refresh-1@test.com" }, "12.0.0.1"));
+
+    expect(res.status).toBe(200);
+    expect(state.updates).toHaveLength(1);
+    // Exactly one column: the follow-up counters are NOT part of a resend.
+    expect(state.updates[0].payload).toEqual({ subscribed_at: FIXED_NOW });
+    expect(state.callOrder).toEqual(["send", "update"]);
+  });
+
+  it("targets that one row and only while it is still pending", async () => {
+    await POST(makeRequest({ email: "refresh-2@test.com" }, "12.0.0.2"));
+
+    // A confirm landing between the lookup and the update must not be undone.
+    expect(state.updates[0].filters).toEqual([
+      ["id", "sub-42"],
+      ["status", "pending"],
+    ]);
+  });
+
+  it("changes nothing when the email could not be sent", async () => {
+    state.sendResponse = { error: { name: "internal_server_error", message: "x" } };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest({ email: "refresh-3@test.com" }, "12.0.0.3"));
+
+    expect(res.status).toBe(500);
+    expect(state.updates).toHaveLength(0);
+  });
+
+  it("still answers ok, and logs without the address, when the update fails", async () => {
+    state.updateResponse = { error: { message: "connection reset" } };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest({ email: "refresh-4@test.com" }, "12.0.0.4"));
+
+    // The email is already on its way: the person must not be told it failed.
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(errorLog.mock.calls)).toContain("[RESEND_CONFIRM]");
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("refresh-4@test.com");
+  });
+
+  // Characterization: these already pass, they pin that only a pending row ever
+  // has its clock restarted (no email is sent for the others either).
+  it.each(["confirmed", "unsubscribed", "blocked", "expired"])(
+    "characterization: never touches a %s row",
+    async (status) => {
+      state.subscriberResponse = { data: { ...pendingRow, status } };
+
+      await POST(makeRequest({ email: `refresh-${status}@test.com` }, `12.1.0.${Math.random()}`));
+
+      expect(state.updates).toHaveLength(0);
+    },
+  );
+
+  it("characterization: a missing row is never touched", async () => {
+    state.subscriberResponse = { data: null };
+
+    await POST(makeRequest({ email: "refresh-ghost@test.com" }, "12.2.0.1"));
+
+    expect(state.updates).toHaveLength(0);
   });
 });

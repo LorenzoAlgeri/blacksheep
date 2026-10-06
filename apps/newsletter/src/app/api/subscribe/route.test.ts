@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // ---------------------------------------------------------------------------
 // Hoisted state — shared across vi.mock() factories
@@ -250,5 +250,52 @@ describe("POST /api/subscribe — contact fields", () => {
     state.lookupResult = null;
     const res = await POST(makeReq({ phone: "chiamami" }));
     expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A re-subscription is a NEW opt-in: it must restart the sunset / follow-up
+// cycle, otherwise the cron expires the person (old subscribed_at) before they
+// can confirm and the confirm link answers "invalid".
+// ---------------------------------------------------------------------------
+describe("POST /api/subscribe — opt-in cycle restart", () => {
+  const FIXED_NOW = "2026-10-07T10:00:00.000Z";
+
+  beforeEach(() => {
+    // Only Date is faked: promises and timers keep running for real.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(FIXED_NOW));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["a brand-new subscriber", null],
+    ["an unsubscribed subscriber", { id: "sub-u", token: "tok-u", status: "unsubscribed" }],
+    ["an expired subscriber", { id: "sub-x", token: "tok-x", status: "expired" }],
+  ])("restarts the cycle for %s", async (_label, lookup) => {
+    state.lookupResult = lookup;
+    await POST(makeReq());
+    expect(state.upsertPayloads).toHaveLength(1);
+    expect(state.upsertPayloads[0]).toMatchObject({
+      status: "pending",
+      subscribed_at: FIXED_NOW,
+      follow_up_count: 0,
+      follow_up_last_sent_at: null,
+    });
+  });
+
+  // Characterization: these already pass, they guard the rows that must never be
+  // rewritten (and the deliberate "already pending: do not resend" rule).
+  it.each([
+    ["confirmed", { id: "sub-c", token: "tok-c", status: "confirmed" }],
+    ["blocked", { id: "sub-b", token: "tok-b", status: "blocked" }],
+    ["pending", { id: "sub-p", token: "tok-p", status: "pending" }],
+  ])("characterization: never upserts a %s subscriber", async (_label, lookup) => {
+    state.lookupResult = lookup;
+    await POST(makeReq());
+    expect(state.upsertPayloads).toHaveLength(0);
   });
 });

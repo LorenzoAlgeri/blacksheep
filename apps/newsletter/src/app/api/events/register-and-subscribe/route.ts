@@ -9,6 +9,7 @@ import { getClientIp, getUserAgent } from "@/lib/client-ip";
 import { renderConfirmationEmail } from "@/lib/emails/confirmation";
 import { signCheckinToken } from "@/lib/qr-token";
 import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
+import { optInRestartFields } from "@/lib/opt-in";
 
 /**
  * POST /api/events/register-and-subscribe — combined newsletter subscription +
@@ -258,7 +259,16 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // pending / new / unsubscribed → upsert as pending subscriber.
+  // pending / new / unsubscribed / expired → upsert as pending subscriber. A fresh
+  // confirmation email is a new opt-in, so the sunset/follow-up cycle restarts.
+  // Exception: someone already pending only gets the sunset clock restarted. The
+  // follow-up counters stay (columns omitted from an upsert are left untouched),
+  // otherwise re-submitting a known address every 49h would reset the reminder
+  // cap and let the cron mail it indefinitely.
+  const restartFields =
+    subscriber?.status === "pending"
+      ? { subscribed_at: optInRestartFields().subscribed_at }
+      : optInRestartFields();
   // phone is guaranteed by the schema here; instagram is only sent when given.
   const contactFields: Record<string, string> = { phone };
   if (instagram) contactFields.instagram_handle = instagram;
@@ -272,6 +282,7 @@ export async function POST(request: NextRequest) {
         gender,
         ...contactFields,
         status: "pending",
+        ...restartFields,
         subscribed_ip: ip,
         subscribed_user_agent: userAgent,
         consent_version: "1.0",

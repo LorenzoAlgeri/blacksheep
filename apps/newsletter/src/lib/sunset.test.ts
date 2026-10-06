@@ -40,6 +40,18 @@ describe("isExpiredPending", () => {
     ).toBe(false);
   });
 
+  // Characterization: documents why a re-subscription must refresh subscribed_at.
+  // A stale value wins over a recent created_at, so a pending row that keeps its
+  // old subscribed_at is swept even though the person has just opted in again.
+  it("characterization: a stale subscribed_at expires a pending row whatever created_at says", () => {
+    expect(
+      isExpiredPending(
+        { status: "pending", created_at: daysAgo(1), subscribed_at: daysAgo(30) },
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
   it("keeps a row with no usable date rather than expiring it blindly", () => {
     expect(isExpiredPending({ status: "pending", created_at: null }, NOW)).toBe(false);
   });
