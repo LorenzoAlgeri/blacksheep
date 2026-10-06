@@ -36,7 +36,9 @@ describe("vercel.json", () => {
 
   it("runs the functions next to the database (Supabase eu-west-1, Dublin)", () => {
     // Functions default to iad1 (Washington): every query crossed the Atlantic,
-    // +0.1-0.5 s each, several per request.
+    // +0.1-0.5 s each, several per request. Necessary but NOT sufficient: on this
+    // project the file alone left the functions at iad1 (checked 2026-10-06), so
+    // scripts/deploy-prod.ps1 also passes --regions dub1.
     expect(vercelConfig.regions).toEqual(["dub1"]);
   });
 });

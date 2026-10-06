@@ -121,7 +121,10 @@ Write-Host "    Da qui in poi il sito pubblico cambia." -ForegroundColor Yellow
 $confirm = Read-Host "    Scrivi DEPLOY per procedere"
 if ($confirm -ne "DEPLOY") { Warn "annullato, non ho toccato niente"; exit 0 }
 
-vercel deploy --prod
+# --regions dub1: il database e' in Irlanda (eu-west-1). Verificato il 2026-10-06 che
+# "regions" in apps/newsletter/vercel.json da solo NON basta su questo progetto (le funzioni
+# restavano a iad1, Washington): col flag girano a dub1. Senza, ogni query attraversa l'Atlantico.
+vercel deploy --prod --regions dub1
 if ($LASTEXITCODE -ne 0) { Fail "deploy fallito: leggi l'errore sopra prima di riprovare"; exit 1 }
 
 Write-Host "`nFatto. Ora le verifiche della sezione 5 di docs/DEPLOY-PENDING.md:" -ForegroundColor Green

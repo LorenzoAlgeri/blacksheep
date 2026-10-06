@@ -12,7 +12,8 @@
 > Il branch di lavoro è `feat/blacksheep-list`.
 
 Aggiornato: 2026-10-06. **Deploy eseguito il 2026-09-20 e di nuovo il 2026-10-06** (SHA `0d65359`:
-fix di scanner, form, cron, header ed email; nessuna migrazione e nessuna variabile nuova). Rollback
+fix di scanner, form, cron, header ed email; poi `ba8af7c`: regione `dub1` e rewrite dei cron;
+nessuna migrazione e nessuna variabile nuova). Rollback
 al deploy precedente: `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`.
 
 ---
@@ -139,7 +140,12 @@ mostrarlo a schermo.
 **Passo 3 — controlli locali.** `npm run build && npx tsc --noEmit && npm run lint`: devono
 passare tutti e tre.
 
-**Passo 4 — deploy.** `vercel deploy --prod` dalla root del monorepo.
+**Passo 4 — deploy.** `vercel deploy --prod --regions dub1` dalla root del monorepo. Il flag
+`--regions dub1` e' necessario: il database e' in Irlanda e, senza, le funzioni girano a Washington
+(`iad1`). `"regions"` in `apps/newsletter/vercel.json` da solo non e' bastato (verificato il
+2026-10-06). Dopo il deploy: `vercel inspect <url>` deve elencare le funzioni a `[dub1]` e l'header
+`x-vercel-id` delle API deve contenere `dub1`. In alternativa il valore si fissa una volta per
+tutte nel dashboard (Settings, Functions, Function Region: Dublin).
 
 **Passo 5 — verifiche della sezione 5**, in quell'ordine.
 

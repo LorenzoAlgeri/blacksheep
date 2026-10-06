@@ -166,12 +166,20 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       telefono o un account): scanner da Android e da iPhone, iscrizione di un vecchio profilo senza
       genere e telefono, arrivo dell'email col pass dopo la conferma. Per tornare indietro:
       `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`
-      (il deploy del 2026-09-20).
+      (il deploy del 2026-09-20). Nello stesso giorno sono seguiti due deploy per regione e cron:
+      in produzione ora c'e' `dpl_HRjzHWt2HLBYxvDdAm8nLdWa2jNJ` (SHA `ba8af7c`, con
+      `--regions dub1`).
 - [x] **Le funzioni Vercel giravano a Washington (`iad1`) con il DB in Irlanda**: ogni query
       attraversava l'Atlantico (+0,1-0,5 s l'una, e un'iscrizione ne fa 4-7). Regione del DB
       confermata da Lorenzo il 2026-10-06 (Supabase: West EU, Irlanda, `eu-west-1`); `dub1` e'
-      lo stesso datacenter ed e' valido secondo la doc Vercel. `"regions": ["dub1"]` in
-      `apps/newsletter/vercel.json`, con test.
+      lo stesso datacenter ed e' valido secondo la doc Vercel. **`"regions": ["dub1"]` in
+      `vercel.json` da solo NON e' stato rispettato** (stesso file, deploy senza flag: funzioni a
+      `iad1`); con `vercel deploy --prod --regions dub1` le funzioni girano a `dub1` (verificato con
+      `vercel inspect` e `x-vercel-id`). Misurato: `/api/config` da 0,5-1,0 s a 0,33-0,47 s,
+      `/api/events` da 0,50-0,81 s a 0,35-0,57 s. Il flag e' ora in `scripts/deploy-prod.ps1`.
+- [ ] Fissare la regione anche nel dashboard (Vercel, Settings, Functions, Function Region:
+      Dublin), cosi' vale per qualunque deploy e non dipende dal flag. Non so perche' il file
+      `vercel.json` non venga letto per questo campo mentre rewrite e cron si.
 - [x] **I cron non potevano partire: `/api/cron/...` risponde 404** (verificato dal vivo il
       2026-10-06: senza prefisso 404 `NOT_FOUND`, con `/newsletter/api/cron/...` 401 perche' la
       rotta esiste). `vercel.json` elenca i cron senza il basePath e Vercel chiama il percorso
