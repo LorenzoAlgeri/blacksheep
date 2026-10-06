@@ -167,9 +167,36 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       genere e telefono, arrivo dell'email col pass dopo la conferma. Per tornare indietro:
       `vercel rollback https://blacksheep-imohzzsd3-lorenzos-projects-0026e847.vercel.app`
       (il deploy del 2026-09-20).
-- [ ] Le funzioni Vercel girano ancora a Washington (`iad1`) con il DB in Irlanda: aggiungere
-      `"regions": ["dub1"]` a `apps/newsletter/vercel.json` dopo aver confermato la regione del DB in
-      Supabase (Project Settings, General) e che `dub1` sia valido sul piano in uso.
+- [x] **Le funzioni Vercel giravano a Washington (`iad1`) con il DB in Irlanda**: ogni query
+      attraversava l'Atlantico (+0,1-0,5 s l'una, e un'iscrizione ne fa 4-7). Regione del DB
+      confermata da Lorenzo il 2026-10-06 (Supabase: West EU, Irlanda, `eu-west-1`); `dub1` e'
+      lo stesso datacenter ed e' valido secondo la doc Vercel. `"regions": ["dub1"]` in
+      `apps/newsletter/vercel.json`, con test.
+- [x] **I cron non potevano partire: `/api/cron/...` risponde 404** (verificato dal vivo il
+      2026-10-06: senza prefisso 404 `NOT_FOUND`, con `/newsletter/api/cron/...` 401 perche' la
+      rotta esiste). `vercel.json` elenca i cron senza il basePath e Vercel chiama il percorso
+      scritto, quindi solleciti, scadenza dei pending e newsletter programmate non hanno mai
+      girato (non e' provato dai log: su Hobby durano 1 ora). Aggiunta una rewrite di piattaforma
+      `/api/cron/:path*` -> `/newsletter/api/cron/:path*`, che funziona sia se Vercel chiama il
+      percorso cosi' com'e' sia se aggiunge il prefisso. Test sul contenuto di `vercel.json`.
+- [ ] **Verificare la prima esecuzione dei cron dopo il deploy**: Vercel -> Settings -> Cron Jobs,
+      "View Logs" di ciascun job (200 atteso, non 404). `send-scheduled` 08:00 UTC, `send-followups`
+      10:00 UTC, `expire-pending` 04:00 UTC; su Hobby possono partire fino a 59 minuti dopo. Effetto
+      atteso sui dati: `select status, count(*) from subscribers group by 1;` mostra righe
+      `expired` e i pending scendono (richiede anche la migrazione `20260831`, ancora "da
+      confermare" in `docs/DEPLOY-PENDING.md`).
+- [x] **Scanner provato in produzione da Lorenzo il 2026-10-06 dopo il deploy: "funziona"**
+      (la sincronizzazione `/checkin` risponde 200 nei log). Non e' ancora la prova completa del
+      piano: restano i due telefoni, il QR che esce e rientra e la modalita' aereo.
+- [ ] **Supabase e' sul piano Free, compute Nano, e la dashboard dice "No backups"** (2026-10-06).
+      Il carico e' ampiamente sotto i limiti (CPU 3%, disco 12%, RAM 52%, 9 connessioni su 60,
+      87 richieste), quindi non serve un upgrade per le prestazioni. Il rischio vero e' un altro: 2.668
+      iscritti con i consensi GDPR e nessuna copia. Decisione di Lorenzo: piano Pro (25 $/mese,
+      backup giornalieri per 7 giorni) oppure un export periodico a mano.
+- [ ] Paginazione senza `ORDER BY` (`fetchAllRows` in `admin/send`, lista alla porta, export): con
+      scritture in corso `range()` puo' ripetere o saltare righe. Il cron programmato ora ordina
+      per `id`. Trigger per intervenire: una campagna con `recipient_count` diverso dal numero di
+      confermati, o un errore di chiave duplicata nei destinatari.
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
