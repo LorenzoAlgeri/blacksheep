@@ -124,6 +124,13 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       `submitting`/`error` smonta il dialog e si riscrivono i dati). Tocca la UI: da decidere con
       Lorenzo.
 
+- [x] **Newsletter programmate: raggiungevano al massimo 1000 iscritti** (`cron/send-scheduled`,
+      con 2.668 confermati). Lo stesso difetto era gia' stato risolto per invio manuale, lista alla
+      porta ed export, ma non qui. Ora legge tutti i confermati con `fetchAllRows`.
+- [ ] Cron newsletter programmate: il claim `sent = true` avviene PRIMA di leggere gli iscritti. Se
+      una lettura fallisce la newsletter resta "inviata" e non riparte. Trigger per intervenire:
+      una newsletter programmata segnata `sent` senza campagna.
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"

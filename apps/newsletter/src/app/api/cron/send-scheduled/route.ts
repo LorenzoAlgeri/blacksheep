@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "crypto";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { getSupabase } from "@/lib/supabase";
 import { runCampaignSend, type CampaignSendResult } from "@/lib/send-batch";
 
@@ -58,11 +59,24 @@ export async function GET(request: Request) {
       .single();
     if (!claimed) continue;
 
-    const { data: subscribers } = await supabase
-      .from("subscribers")
-      .select("token")
-      .eq("status", "confirmed");
-    if (!subscribers || subscribers.length === 0) continue;
+    // Paginated on purpose: an uncapped select stops at Supabase's 1000-row
+    // limit, and the campaign would reach the first thousand confirmed
+    // subscribers while recording recipient_count as if it were complete.
+    const { data: subscribers, error: subscribersError } = await fetchAllRows<{ token: string }>(
+      (from, to) =>
+        supabase
+          .from("subscribers")
+          .select("token")
+          .eq("status", "confirmed")
+          // Stable order: range() without it can repeat or skip rows across pages.
+          .order("id", { ascending: true })
+          .range(from, to),
+    );
+    if (subscribersError) {
+      console.error("[CRON] Subscribers fetch error:", subscribersError.message);
+      continue;
+    }
+    if (subscribers.length === 0) continue;
 
     const { data: campaign, error: campaignError } = await supabase
       .from("newsletter_campaigns")
