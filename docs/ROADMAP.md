@@ -180,31 +180,38 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [ ] Fissare la regione anche nel dashboard (Vercel, Settings, Functions, Function Region:
       Dublin), cosi' vale per qualunque deploy e non dipende dal flag. Non so perche' il file
       `vercel.json` non venga letto per questo campo mentre rewrite e cron si.
-- [x] **I cron non potevano partire: `/api/cron/...` risponde 404** (verificato dal vivo il
-      2026-10-06: senza prefisso 404 `NOT_FOUND`, con `/newsletter/api/cron/...` 401 perche' la
-      rotta esiste). `vercel.json` elenca i cron senza il basePath e Vercel chiama il percorso
-      scritto, quindi solleciti, scadenza dei pending e newsletter programmate non hanno mai
-      girato (non e' provato dai log: su Hobby durano 1 ora). Aggiunta una rewrite di piattaforma
-      `/api/cron/:path*` -> `/newsletter/api/cron/:path*`, che funziona sia se Vercel chiama il
-      percorso cosi' com'e' sia se aggiunge il prefisso. Test sul contenuto di `vercel.json`.
-- [ ] **Verificare la prima esecuzione dei cron dopo il deploy**: Vercel -> Settings -> Cron Jobs,
-      "View Logs" di ciascun job (200 atteso, non 404). `send-scheduled` 08:00 UTC, `send-followups`
-      10:00 UTC, `expire-pending` 04:00 UTC; su Hobby possono partire fino a 59 minuti dopo. Effetto
-      atteso sui dati: `select status, count(*) from subscribers group by 1;` mostra righe
-      `expired` e i pending scendono (richiede anche la migrazione `20260831`, ancora "da
-      confermare" in `docs/DEPLOY-PENDING.md`).
-- [x] **Scanner provato in produzione da Lorenzo il 2026-10-06 dopo il deploy: "funziona"**
-      (la sincronizzazione `/checkin` risponde 200 nei log). Non e' ancora la prova completa del
-      piano: restano i due telefoni, il QR che esce e rientra e la modalita' aereo.
-- [ ] **Supabase e' sul piano Free, compute Nano, e la dashboard dice "No backups"** (2026-10-06).
-      Il carico e' ampiamente sotto i limiti (CPU 3%, disco 12%, RAM 52%, 9 connessioni su 60,
-      87 richieste), quindi non serve un upgrade per le prestazioni. Il rischio vero e' un altro: 2.668
-      iscritti con i consensi GDPR e nessuna copia. Decisione di Lorenzo: piano Pro (25 $/mese,
-      backup giornalieri per 7 giorni) oppure un export periodico a mano.
-- [ ] Paginazione senza `ORDER BY` (`fetchAllRows` in `admin/send`, lista alla porta, export): con
-      scritture in corso `range()` puo' ripetere o saltare righe. Il cron programmato ora ordina
-      per `id`. Trigger per intervenire: una campagna con `recipient_count` diverso dal numero di
-      confermati, o un errore di chiave duplicata nei destinatari.
+- [ ] **Cron `send-scheduled` SOSPESO** (commit `7cf8c44`, deploy
+      `dpl_7aV9kksBmhax9adNnoiPWBNwiR77`, 2026-10-06 08:27 UTC): tolto da
+      `apps/newsletter/vercel.json`. Letto in produzione il 2026-10-06: in `scheduled_newsletters` c'e'
+      1 riga non inviata, "BLACK SHEEP" programmata per il 2026-06-22 08:00 UTC
+      (`id dbecb1d0-2913-4eb0-851f-38638863a388`, `sent = false`); il primo giro del cron l'avrebbe
+      mandata a tutti i 2.671 confermati. Non e' partita (0 campagne create oggi) e in tutto lo
+      storico non esiste nessuna campagna con `source = 'scheduled'`: **il cron delle newsletter
+      programmate non ha mai funzionato** e la newsletter di giugno e' rimasta in coda per tre mesi
+      e mezzo. Da fare, in quest'ordine: (1) neutralizzare la riga nel SQL editor di Supabase:
+      `update scheduled_newsletters set sent = true where id = 'dbecb1d0-2913-4eb0-851f-38638863a388';`
+      (la riga resta, marcata come gestita); (2) rimettere
+      `{ "path": "/api/cron/send-scheduled", "schedule": "0 8 * * *" }` in `crons` di
+      `apps/newsletter/vercel.json`; (3) rideployare con `.scriptsdeploy-prod.ps1`. Da valutare in
+      Parcheggio: oggi nessun limite di ritardo, una programmazione dimenticata parte quando il cron
+      torna a funzionare, anche mesi dopo.
+- [ ] **Prime esecuzioni dei cron attivi, mai provate** (letto in produzione il 2026-10-06):
+      `send-followups` (10:00 UTC, puo' partire fino alle 10:59) scrivera' a 115 pending con meno di 3
+      solleciti, 50 dei quali pending da oltre 14 giorni; altri 238 pending hanno gia' 3 solleciti.
+      La quota Resend non e' un problema: la campagna del 2026-10-05 ha consegnato 2.670 email in
+      un giorno, impossibile sul piano Free. `expire-pending` (04:00 UTC) segnera' scaduti i 288
+      pending oltre i 14 giorni, se la migrazione `20260831` e' applicata ("scaduti" oggi e' 0, il
+      che non lo prova). Difetto noto: chi si re-iscrive dopo essere stato `unsubscribed` o
+      `expired` tiene il vecchio `subscribed_at` e viene riscaduto prima di confermare
+      (`src/lib/sunset.ts:28-37`; `subscribe/route.ts` e `register-and-subscribe/route.ts` non lo
+      aggiornano).
+- [x] **Deploy `dpl_7aV9...` verificato dal vivo il 2026-10-06 08:36 UTC**: funzioni a `[dub1]`, API
+      servite da `dub1`, pagine 200, `/` 307, `/api/cron/send-followups` senza credenziali 401,
+      nessun errore 5xx nei log dell'ultima mezz'ora.
+- [ ] Le campagne manuali del 2026-08-10, 08-17, 08-24, 08-31, 09-07 e 09-14 hanno
+      `recipient_count` 1000: arrivarono ai primi 1000 iscritti (il tetto di Supabase, risolto il
+      2026-09-19). La prima completa e' quella del 2026-10-05 (2.670). Decidere se rimandare a chi
+      non le ha ricevute (vedi "Ricontrollare a mano le campagne gia' inviate").
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
