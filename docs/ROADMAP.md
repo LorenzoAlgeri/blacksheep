@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -323,6 +323,12 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 
 ## Parcheggio (idee valutate e messe da parte, con motivo)
 
+- **Firma di prodotto (interazioni e animazioni da Pixlpin)** — proposta del 2026-11-30 in
+  `docs/design/2026-11-30-firma/FIRMA.md`: 44 elementi su tre livelli (base, firma, grafica), quattro
+  ondate, 67 riferimenti reali di pixlpin.com. Lorenzo vuole questa firma in tutti i suoi progetti
+  (regola del 30/11/2026, skill `pixlpin-firma`). Fuori roadmap per ora: tocca tempi gia' approvati
+  (intro mascotte, entrata hero). Da promuovere quando Lorenzo decide, partendo dall'ondata 1 insieme
+  ai task aperti del dialog evento e della prova scanner.
 - **Sottodominio di invio `mail.blacksheep-community.com`** — messo da parte il 2026-09-19 dopo aver
   guardato il DNS reale. Il dominio principale e' gia' un dominio di invio Resend completo (DKIM
   `resend._domainkey`, return-path `send.` con MX amazonses e SPF, DMARC `p=none; sp=none`): il
@@ -336,3 +342,6 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 - **Strada A (vendere audience ai brand)** — richiede media kit e numeri; il media kit si genera comunque in Fase 4.
 - **Aggiornare le dipendenze con vulnerabilita' note** — `npm audit` segnala 13 problemi in produzione, 2 critici (next-auth / @auth/core). Nessuno introdotto dal lavoro in corso; l'aggiornamento di next-auth beta va fatto a parte, con i suoi test.
 - **Strada B (merch)** — serve una lista 20–30k. Orizzonte 24–36 mesi.
+- **QR card A6 da porta e bancone ("ISCRIVITI · inquadra")** — scartata da Lorenzo il 2026-10-06 scegliendo i format per gli spot (`spots/BRIEF-V2.md` §10). Serve l'URL pubblico del sito e una stampa: da riprendere solo se il locale vuole materiale fisico.
+- **Loop 16:9 per gli schermi del locale** — non si sa se il locale ha schermi; costa poco una volta fatto il tutorial verticale (`spots/`), ma senza conferma e' lavoro a vuoto. Chiedere ai soci.
+- **Story settimanale, carosello "come funziona", copertine highlight Instagram** — scelti da Lorenzo il 2026-10-06 ma messi in coda dopo il tutorial e i due spot separati (`spots/BRIEF-V4-DUE-SPOT.md`). Non sono spariti: partono quando i tre video sono approvati.
