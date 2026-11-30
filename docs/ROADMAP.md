@@ -234,6 +234,20 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Solleciti di `send-followups` del 2026-10-06 (115 pending): **Lorenzo ha scelto di lasciare il
       cron attivo.**
 
+## In corso — Firma di prodotto (promossa dal Parcheggio il 2026-11-30)
+
+Lorenzo ha promosso la proposta `docs/design/2026-11-30-firma/FIRMA.md` il 2026-11-30 («falla partire
+in autonomia [...] fino a quando ha finito tutto»): 44 elementi su tre livelli (base, firma, grafica),
+quattro ondate, riferimenti reali di pixlpin.com, skill `pixlpin-firma`. Si lavora nel ramo
+`feat/firma-pixlpin` (worktree `../blacksheep-wt/firma-pixlpin`), PR verso `feat/blacksheep-list`.
+Intro della mascotte ed entrata dell'hero restano come sono: la firma non li tocca.
+
+- [ ] Ondata 1 — Base (B1-B15) con icone G1 e illustrazioni G3, sigillo F5 alla porta
+- [ ] Ondata 2 — Firma (F1-F17)
+- [ ] Ondata 3 — Grafica (G2, G4, G5; G6 resta negli spot)
+- [ ] Ondata 4 — Elementi legati alle fasi successive e al sito, dove i dati di oggi lo permettono
+- [ ] Deploy in produzione (lo fa Lorenzo dopo la revisione della PR)
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"
@@ -323,12 +337,6 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 
 ## Parcheggio (idee valutate e messe da parte, con motivo)
 
-- **Firma di prodotto (interazioni e animazioni da Pixlpin)** — proposta del 2026-11-30 in
-  `docs/design/2026-11-30-firma/FIRMA.md`: 44 elementi su tre livelli (base, firma, grafica), quattro
-  ondate, 67 riferimenti reali di pixlpin.com. Lorenzo vuole questa firma in tutti i suoi progetti
-  (regola del 30/11/2026, skill `pixlpin-firma`). Fuori roadmap per ora: tocca tempi gia' approvati
-  (intro mascotte, entrata hero). Da promuovere quando Lorenzo decide, partendo dall'ondata 1 insieme
-  ai task aperti del dialog evento e della prova scanner.
 - **Sottodominio di invio `mail.blacksheep-community.com`** — messo da parte il 2026-09-19 dopo aver
   guardato il DNS reale. Il dominio principale e' gia' un dominio di invio Resend completo (DKIM
   `resend._domainkey`, return-path `send.` con MX amazonses e SPF, DMARC `p=none; sp=none`): il

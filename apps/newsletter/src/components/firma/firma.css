@@ -1,0 +1,656 @@
+/* ============================================================
+   BLACK SHEEP — Firma di prodotto (docs/design/2026-11-30-firma)
+   Shared styles for the firma components. Colours only from the
+   --bs-* variables, one curve (--bs-ease-out), project durations:
+   instant 100 (press/hover), quick 200 (tabs, checks, menus),
+   base 300 (row exit); slow/cinematic only for signature moments.
+   Every animation collapses to a plain state change under
+   prefers-reduced-motion (see the block at the end).
+   ============================================================ */
+
+:root {
+  --firma-line: color-mix(in srgb, var(--bs-cream) 12%, transparent);
+  --firma-line-strong: color-mix(in srgb, var(--bs-cream) 24%, transparent);
+  --firma-muted: color-mix(in srgb, var(--bs-cream) 55%, transparent);
+  --firma-surface: color-mix(in srgb, var(--bs-black) 92%, var(--bs-navy));
+  --firma-surface-raised: color-mix(in srgb, var(--bs-black) 80%, var(--bs-navy));
+}
+
+/* ---------- B1 Toast stack ---------- */
+.firma-toasts {
+  position: fixed;
+  inset-inline: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 1rem;
+  pointer-events: none;
+}
+.firma-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 26rem);
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border: 1px solid var(--firma-line-strong);
+  border-radius: var(--bs-radius-md, 0.5rem);
+  background: var(--firma-surface);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bs-black) 60%, transparent);
+  animation: firma-toast-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-toast[data-leaving="true"] {
+  animation: firma-toast-out var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-toast[data-tone="success"] .firma-toast__icon {
+  color: var(--bs-green);
+}
+.firma-toast[data-tone="success"] {
+  border-color: color-mix(in srgb, var(--bs-green) 70%, var(--bs-cream) 10%);
+}
+.firma-toast[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--bs-burgundy) 80%, var(--bs-cream) 10%);
+}
+.firma-toast[data-tone="error"] .firma-toast__icon {
+  color: var(--bs-burgundy);
+}
+.firma-toast__icon {
+  flex: none;
+  color: var(--bs-gold);
+}
+.firma-toast__message {
+  flex: 1;
+  line-height: 1.35;
+}
+.firma-toast__action {
+  flex: none;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid var(--firma-line-strong);
+  color: var(--bs-cream);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  transition: background-color var(--bs-duration-instant) var(--bs-ease-out);
+}
+.firma-toast__action:hover,
+.firma-toast__action:focus-visible {
+  background: color-mix(in srgb, var(--bs-cream) 10%, transparent);
+}
+.firma-toast__close {
+  flex: none;
+  padding: 0.25rem;
+  color: var(--firma-muted);
+}
+.firma-toast__close:hover {
+  color: var(--bs-cream);
+}
+@keyframes firma-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes firma-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---------- B2 Three-state button ---------- */
+.firma-async {
+  display: inline-grid;
+  place-items: center;
+}
+.firma-async > [data-firma-label] {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  transition:
+    opacity var(--bs-duration-quick) var(--bs-ease-out),
+    transform var(--bs-duration-quick) var(--bs-ease-out),
+    filter var(--bs-duration-quick) var(--bs-ease-out);
+}
+.firma-async > [data-firma-label][aria-hidden="true"] {
+  opacity: 0;
+  transform: translateY(40%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.firma-async[data-state="pending"] {
+  cursor: progress;
+}
+.firma-async__spinner {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: firma-spin 700ms linear infinite;
+}
+@keyframes firma-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- B3 Sliding tabs ---------- */
+.firma-tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.firma-tab {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  color: var(--firma-muted);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  transition: color var(--bs-duration-instant) var(--bs-ease-out);
+}
+.firma-tab:hover,
+.firma-tab[aria-selected="true"],
+.firma-tab[aria-current="page"] {
+  color: var(--bs-cream);
+}
+.firma-tab__indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--bs-cream) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--firma-line-strong);
+}
+.firma-tab__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--firma-muted);
+}
+
+/* ---------- B6 Status badge ---------- */
+.firma-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid var(--firma-line-strong);
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--bs-cream);
+  animation: firma-badge-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-badge[data-status="confirmed"],
+.firma-badge[data-status="published"],
+.firma-badge[data-status="sent"] {
+  border-color: color-mix(in srgb, var(--bs-green) 90%, var(--bs-cream) 10%);
+  background: color-mix(in srgb, var(--bs-green) 35%, transparent);
+}
+.firma-badge[data-status="pending"],
+.firma-badge[data-status="scheduled"],
+.firma-badge[data-status="draft"] {
+  border-color: color-mix(in srgb, var(--bs-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--bs-gold) 14%, transparent);
+}
+.firma-badge[data-status="blocked"] {
+  border-color: color-mix(in srgb, var(--bs-burgundy) 90%, var(--bs-cream) 10%);
+  background: color-mix(in srgb, var(--bs-burgundy) 35%, transparent);
+}
+.firma-badge[data-status="expired"],
+.firma-badge[data-status="archived"] {
+  color: var(--firma-muted);
+}
+@keyframes firma-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* ---------- F4 Rolling number ---------- */
+.firma-roll {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.firma-roll__digit {
+  display: inline-block;
+  overflow: hidden;
+  height: 1em;
+  line-height: 1;
+}
+.firma-roll__track {
+  display: block;
+}
+.firma-roll[data-rolling="up"] .firma-roll__digit[data-changed="true"] .firma-roll__track {
+  animation: firma-roll-up var(--bs-duration-base) var(--bs-ease-out) both;
+}
+.firma-roll[data-rolling="down"] .firma-roll__digit[data-changed="true"] .firma-roll__track {
+  animation: firma-roll-down var(--bs-duration-base) var(--bs-ease-out) both;
+}
+@keyframes firma-roll-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0.2;
+  }
+}
+@keyframes firma-roll-down {
+  from {
+    transform: translateY(-100%);
+    opacity: 0.2;
+  }
+}
+
+/* ---------- B7 Skeleton rows ---------- */
+.firma-skeleton {
+  display: grid;
+  gap: 0.5rem;
+}
+.firma-skeleton__row {
+  height: 2.75rem;
+  border-radius: var(--bs-radius-md, 0.5rem);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bs-cream) 4%, transparent) 0%,
+    color-mix(in srgb, var(--bs-cream) 9%, transparent) 50%,
+    color-mix(in srgb, var(--bs-cream) 4%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: firma-shimmer 1.4s linear infinite;
+}
+@keyframes firma-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.firma-reveal {
+  animation: firma-blur-in var(--bs-duration-base) var(--bs-ease-out) both;
+}
+@keyframes firma-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+/* ---------- B8 Empty state ---------- */
+.firma-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--bs-cream);
+}
+.firma-empty__index {
+  font-family: var(--font-brand);
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  color: var(--firma-muted);
+}
+.firma-empty__title {
+  font-family: var(--font-brand);
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+.firma-empty__text {
+  max-width: 28rem;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--firma-muted);
+}
+.firma-empty__action {
+  margin-top: 0.25rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  background: var(--bs-cream);
+  color: var(--bs-navy);
+  font-family: var(--font-brand);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  transition: transform var(--bs-duration-instant) var(--bs-ease-out);
+}
+.firma-empty__action:active {
+  transform: scale(0.97);
+}
+
+/* ---------- B10 Field shake ---------- */
+.firma-shake {
+  animation: firma-shake 360ms var(--bs-ease-out) 1;
+}
+@keyframes firma-shake {
+  15% {
+    transform: translateX(-6px);
+  }
+  35% {
+    transform: translateX(5px);
+  }
+  55% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+/* ---------- B14 Banner ---------- */
+.firma-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--bs-radius-md, 0.5rem);
+  border: 1px solid var(--firma-line-strong);
+  background: var(--firma-surface-raised);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  animation: firma-banner-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-banner[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--bs-burgundy) 85%, var(--bs-cream) 10%);
+  background: color-mix(in srgb, var(--bs-burgundy) 22%, var(--firma-surface));
+}
+.firma-banner[data-tone="warning"] {
+  border-color: color-mix(in srgb, var(--bs-gold) 70%, transparent);
+}
+.firma-banner[data-tone="success"] {
+  border-color: color-mix(in srgb, var(--bs-green) 90%, var(--bs-cream) 10%);
+}
+.firma-banner__text {
+  flex: 1;
+}
+.firma-banner__action {
+  flex: none;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid var(--firma-line-strong);
+  font-size: 0.75rem;
+}
+@keyframes firma-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- B13 Filter chips ---------- */
+.firma-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid var(--firma-line-strong);
+  background: color-mix(in srgb, var(--bs-cream) 6%, transparent);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  animation: firma-badge-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-chip__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  color: var(--firma-muted);
+}
+.firma-chip__remove:hover,
+.firma-chip__remove:focus-visible {
+  color: var(--bs-cream);
+  background: color-mix(in srgb, var(--bs-cream) 12%, transparent);
+}
+.firma-menu {
+  position: absolute;
+  z-index: 40;
+  min-width: 12rem;
+  margin-top: 0.375rem;
+  padding: 0.25rem;
+  border-radius: var(--bs-radius-md, 0.5rem);
+  border: 1px solid var(--firma-line-strong);
+  background: var(--firma-surface);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--bs-black) 60%, transparent);
+  transform-origin: top left;
+  animation: firma-menu-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-menu__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--bs-radius-sm, 0.25rem);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.firma-menu__item:hover,
+.firma-menu__item:focus-visible,
+.firma-menu__item[aria-checked="true"] {
+  background: color-mix(in srgb, var(--bs-cream) 10%, transparent);
+}
+@keyframes firma-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+/* ---------- F2 Hold to confirm ---------- */
+.firma-hold {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.firma-hold__fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bs-burgundy);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform var(--bs-duration-base) var(--bs-ease-out);
+}
+.firma-hold[data-holding="true"] .firma-hold__fill {
+  transform: scaleX(1);
+  transition: transform var(--firma-hold-ms, 1200ms) linear;
+}
+.firma-hold[data-confirmed="true"] .firma-hold__fill {
+  transform: scaleX(1);
+}
+.firma-hold__alt {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: var(--firma-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.firma-hold__alt:hover,
+.firma-hold__alt:focus-visible {
+  color: var(--bs-cream);
+}
+
+/* ---------- F9 Status island ---------- */
+.firma-island {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 95;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  max-width: min(92vw, 24rem);
+  border-radius: 1.25rem;
+  background: var(--bs-black);
+  border: 1px solid var(--firma-line-strong);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--bs-black) 70%, transparent);
+  overflow: hidden;
+  animation: firma-island-in var(--bs-duration-slow) var(--bs-ease-out) both;
+}
+.firma-island__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  width: 100%;
+  text-align: left;
+}
+.firma-island__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--bs-gold);
+}
+.firma-island[data-status="running"] .firma-island__dot {
+  animation: firma-pulse 1.2s var(--bs-ease-in-out) infinite;
+}
+.firma-island[data-status="done"] .firma-island__dot {
+  background: var(--bs-green);
+}
+.firma-island[data-status="error"] .firma-island__dot {
+  background: var(--bs-burgundy);
+}
+.firma-island__list {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0 0.875rem 0.75rem;
+  color: var(--firma-muted);
+}
+@keyframes firma-island-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -140%) scale(0.85);
+  }
+}
+@keyframes firma-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Reduced motion: only the state change remains ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .firma-toast,
+  .firma-toast[data-leaving="true"],
+  .firma-badge,
+  .firma-chip,
+  .firma-menu,
+  .firma-banner,
+  .firma-reveal,
+  .firma-shake,
+  .firma-island,
+  .firma-roll__track,
+  .firma-roll[data-rolling] .firma-roll__digit[data-changed="true"] .firma-roll__track {
+    animation: none !important;
+  }
+  .firma-skeleton__row {
+    animation: none;
+  }
+  .firma-island[data-status="running"] .firma-island__dot,
+  .firma-async__spinner {
+    animation-duration: 2.4s;
+  }
+  /* The hold fill stays: it is a real progress indicator of the user's own press. */
+  .firma-async > [data-firma-label],
+  .firma-tab {
+    transition: none !important;
+  }
+  .firma-async > [data-firma-label][aria-hidden="true"] {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* ---------- G3 / G4 Illustrations and the sleeping sheep ---------- */
+.firma-illu .firma-illu__accent {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: firma-draw var(--bs-duration-slow) var(--bs-ease-out) 200ms forwards;
+}
+@keyframes firma-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.firma-sheep {
+  display: block;
+  width: 100%;
+  border-radius: var(--bs-radius-md, 0.5rem);
+  cursor: pointer;
+}
+.firma-sheep:focus-visible {
+  outline: 2px solid var(--bs-gold);
+  outline-offset: 4px;
+}
+.firma-sheep__head {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  transform: rotate(8deg) translateY(3px);
+  transition: transform var(--bs-duration-slow) var(--bs-ease-out);
+}
+.firma-sheep[data-awake="true"] .firma-sheep__head {
+  transform: rotate(-4deg) translateY(-4px);
+}
+.firma-sheep__eye-open {
+  opacity: 0;
+}
+.firma-sheep[data-awake="true"] .firma-sheep__eye-open {
+  opacity: 1;
+}
+.firma-sheep[data-awake="true"] .firma-sheep__eye-closed,
+.firma-sheep[data-awake="true"] .firma-sheep__z {
+  opacity: 0;
+}
+.firma-sheep__z {
+  transition: opacity var(--bs-duration-quick) var(--bs-ease-out);
+}
+.firma-sheep__body {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.firma-scramble {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .firma-sheep[data-awake="false"] .firma-sheep__body {
+    /* breathing is the sheep's sleep, shown only where nothing else is on screen */
+    animation: firma-breathe 3.2s var(--bs-ease-in-out) 3;
+  }
+}
+@keyframes firma-breathe {
+  50% {
+    transform: scaleY(1.035);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .firma-illu .firma-illu__accent {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .firma-sheep__head {
+    transition: none;
+  }
+}

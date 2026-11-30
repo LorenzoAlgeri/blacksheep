@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { basePath } from "@/lib/base-path";
+import { AsyncButton, type AsyncState } from "@/components/firma/AsyncButton";
+import { SkeletonRows } from "@/components/firma/Banner";
+import { useToast } from "@/components/firma/toast";
 
 export default function SettingsPage() {
   const [tagline, setTagline] = useState("");
   const [venue, setVenue] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<AsyncState>("idle");
+  const toast = useToast();
 
   useEffect(() => {
     fetch(`${basePath}/api/admin/config`)
@@ -22,36 +25,40 @@ export default function SettingsPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
-    setFeedback(null);
+    setSaveState("pending");
 
-    const res = await fetch(`${basePath}/api/admin/config`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tagline, venue }),
-    });
+    try {
+      const res = await fetch(`${basePath}/api/admin/config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tagline, venue }),
+      });
 
-    if (res.ok) {
-      setFeedback("Salvato!");
-      setTimeout(() => setFeedback(null), 3000);
-    } else {
-      const err = await res.json();
-      setFeedback(err.error ?? "Errore nel salvataggio");
+      if (res.ok) {
+        setSaveState("done");
+        toast.show({ message: "Impostazioni salvate.", tone: "success" });
+        setTimeout(() => setSaveState("idle"), 2000);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setSaveState("idle");
+        toast.show({ message: err.error ?? "Errore nel salvataggio", tone: "error" });
+      }
+    } catch {
+      setSaveState("idle");
+      toast.show({ message: "Errore di rete: riprova.", tone: "error" });
     }
-
-    setSaving(false);
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <span className="font-body text-sm text-bs-cream/40">Caricamento...</span>
+      <div className="mx-auto max-w-lg py-8">
+        <SkeletonRows rows={3} label="Caricamento impostazioni" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-lg py-8">
+    <div className="mx-auto max-w-lg py-8 firma-reveal">
       <h1 className="font-[family-name:var(--font-brand)] text-lg tracking-wider text-bs-cream mb-6">
         IMPOSTAZIONI SITO
       </h1>
@@ -94,23 +101,12 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
+          <AsyncButton
             type="submit"
-            disabled={saving}
+            state={saveState}
+            labels={{ idle: "Salva", pending: "Salvataggio...", done: "Salvato" }}
             className="rounded bg-bs-cream/10 px-5 py-2 font-body text-xs text-bs-cream tracking-wide uppercase hover:bg-bs-cream/20 disabled:opacity-40 transition-colors"
-          >
-            {saving ? "Salvataggio..." : "Salva"}
-          </button>
-
-          {feedback && (
-            <span
-              className={`font-body text-xs transition-opacity ${
-                feedback === "Salvato!" ? "text-green-400" : "text-red-400"
-              }`}
-            >
-              {feedback}
-            </span>
-          )}
+          />
         </div>
       </form>
 

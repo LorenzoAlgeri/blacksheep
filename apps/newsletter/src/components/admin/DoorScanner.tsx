@@ -12,6 +12,14 @@ import {
   type QueuedScan,
   type ScanVerdict,
 } from "@/lib/scan-queue";
+import { Banner } from "@/components/firma/Banner";
+import { RollingNumber } from "@/components/firma/RollingNumber";
+import { jobStore } from "@/components/firma/job-store";
+import { FirmaIcon } from "@/components/firma/icons";
+import { DoorSeal } from "@/components/firma/scanner/DoorSeal";
+import { SyncChip } from "@/components/firma/scanner/SyncChip";
+import { ReadyChecklist } from "@/components/firma/scanner/ReadyChecklist";
+import { vibrateFor } from "@/components/firma/scanner/door-feedback";
 
 /**
  * The door app.
@@ -69,7 +77,7 @@ function writeStored(key: string, value: unknown): void {
 
 const FEEDBACK_COPY: Record<ScanResult["status"], { label: string; tone: string }> = {
   ok: { label: "ENTRA", tone: "bg-bs-green/20 border-bs-green text-bs-cream" },
-  already: { label: "GIÀ ENTRATO", tone: "bg-amber-500/20 border-amber-400 text-bs-cream" },
+  already: { label: "GIÀ ENTRATO", tone: "bg-bs-gold/20 border-bs-gold text-bs-cream" },
   unknown: { label: "NON È IN LISTA", tone: "bg-bs-burgundy/25 border-bs-burgundy text-bs-cream" },
   invalid: {
     label: "CODICE NON VALIDO",
@@ -100,7 +108,7 @@ function GuestCard({ guest, onClose }: { guest: GuestEntry; onClose: () => void 
   }
 
   return (
-    <div className="relative rounded-lg border border-bs-cream/20 bg-[#0d0d0d] px-4 py-4 pr-12">
+    <div className="firma-guest relative rounded-lg border border-bs-cream/20 bg-bs-black px-4 py-4 pr-12">
       <button
         type="button"
         onClick={onClose}
@@ -135,6 +143,9 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
   const [guestCard, setGuestCard] = useState<GuestEntry | null>(null);
   const [manualCode, setManualCode] = useState("");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  // Firma: the camera is live (F12 checklist) and a counter that re-keys the seal per scan (F5).
+  const [cameraReady, setCameraReady] = useState(false);
+  const [scanCount, setScanCount] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const syncingRef = useRef(false);
@@ -247,6 +258,9 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         lastOkRef.current = { id: result.guest.registrationId, at: Date.now() };
       }
 
+      // F5: feel the verdict; the seal below is pure CSS and never waits.
+      vibrateFor(result.status);
+      setScanCount((n) => n + 1);
       setFeedback({
         status: result.status,
         name: result.guest?.name ?? null,
@@ -300,6 +314,7 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         if (!video) return;
         video.srcObject = stream;
         await video.play();
+        if (!stopped) setCameraReady(true);
 
         const tick = async () => {
           if (stopped || !videoRef.current) return;
@@ -330,22 +345,76 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
   const insideCount = scannedNow.size;
   const feedbackCopy = feedback ? FEEDBACK_COPY[feedback.status] : null;
 
+  // F9/F10: the offline queue is "work in progress" for the status island and the favicon.
+  useEffect(() => {
+    if (pending > 0) {
+      jobStore.start({
+        id: `door-queue-${eventId}`,
+        label: "Scanner",
+        detail: `${pending} da sincronizzare`,
+      });
+    } else if (jobStore.getSnapshot().some((j) => j.id === `door-queue-${eventId}`)) {
+      jobStore.finish(`door-queue-${eventId}`, { status: "done", detail: "sincronizzato" });
+    }
+  }, [pending, eventId]);
+  useEffect(() => () => jobStore.remove(`door-queue-${eventId}`), [eventId]);
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-[family-name:var(--font-brand)] text-lg tracking-wider text-bs-cream">
           {eventTitle}
         </h1>
-        <p className="font-body text-xs text-bs-cream/50">
-          {guests.length} in lista · {insideCount} entrati
-          {pending > 0 ? ` · ${pending} da sincronizzare` : ""}
+        <p className="flex flex-wrap items-center gap-2 font-body text-xs text-bs-cream/50">
+          {/* Plain sentence for screen readers (and the tests); rolling digits for the eyes (F4). */}
+          <span className="sr-only">
+            {guests.length} in lista · {insideCount} entrati
+          </span>
+          <span aria-hidden="true" className="inline-flex items-center gap-1">
+            <RollingNumber value={guests.length} /> in lista · <RollingNumber value={insideCount} />{" "}
+            entrati
+          </span>
+          <SyncChip pending={pending} />
         </p>
       </header>
 
+      <ReadyChecklist
+        checks={[
+          {
+            key: "list",
+            label: "Lista scaricata",
+            done: guests.length > 0 && !listError,
+            hint: "Tocca «Aggiorna la lista» con la rete attiva.",
+          },
+          {
+            key: "camera",
+            label: "Fotocamera attiva",
+            done: cameraReady && !cameraError,
+            hint: "Consenti la fotocamera, oppure usa il campo del codice.",
+          },
+          {
+            key: "offline",
+            label: "Lista salvata sul telefono",
+            done: guests.length > 0,
+            hint: "Serve per lavorare senza segnale.",
+          },
+          {
+            key: "queue",
+            label: "Coda vuota",
+            done: pending === 0,
+            hint: "Gli ingressi partono appena c'è rete.",
+          },
+        ]}
+      />
+
       {listError && (
-        <p className="font-body text-xs text-amber-300" role="alert">
+        <Banner
+          tone="error"
+          icon="cloud-off"
+          action={{ label: "Riprova", onClick: () => void refreshList() }}
+        >
           {listError}
-        </p>
+        </Banner>
       )}
 
       <div className="relative overflow-hidden rounded-lg border border-bs-cream/15 bg-black/40">
@@ -360,10 +429,13 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
       <div
         role="status"
         aria-live="assertive"
-        className={`rounded-lg border px-4 py-5 text-center transition-colors ${
+        data-outcome={feedback?.status ?? "idle"}
+        className={`firma-door relative overflow-hidden rounded-lg border px-4 py-5 text-center transition-colors ${
           feedbackCopy ? feedbackCopy.tone : "border-bs-cream/10 text-bs-cream/40"
         }`}
       >
+        <DoorSeal status={feedback?.status ?? null} scanKey={scanCount} />
+        {!feedback && <FirmaIcon name="door" size={20} className="mx-auto mb-1 opacity-60" />}
         <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider">
           {feedbackCopy ? feedbackCopy.label : "PRONTO"}
         </p>
@@ -407,7 +479,7 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
         />
         <button
           type="submit"
-          className="min-h-[44px] rounded-md bg-bs-cream px-4 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a]"
+          className="min-h-[44px] rounded-md bg-bs-cream px-4 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-bs-black"
         >
           Controlla
         </button>

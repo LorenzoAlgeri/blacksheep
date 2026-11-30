@@ -562,3 +562,43 @@ describe("DoorScanner — the camera loop", () => {
     expect(localStorage.getItem(`bs.door.${EVENT_ID}.queue`)).toBeNull();
   });
 });
+
+describe("DoorScanner — firma (F5, B11, B14, F12)", () => {
+  it("vibrates with the ENTRA pattern and shows the seal on a good scan", async () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+    const user = userEvent.setup();
+    const { container } = render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+
+    await typeCode(user, TOKEN_1);
+
+    expect(within(screen.getByRole("status")).getByText("ENTRA")).toBeInTheDocument();
+    expect(container.querySelector("[data-seal='ok']")).toBeInTheDocument();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
+  });
+
+  it("turns a failed list download into a banner with a retry action", async () => {
+    mockFetch.mockImplementation(() => Promise.reject(new Error("offline")));
+    const user = userEvent.setup();
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(/lista non aggiornata/i);
+
+    mockFetch.mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.includes("/guestlist")) return respondJson(guestlistResponse);
+      return respondJson({ results: [], saved: 0 });
+    });
+    await user.click(within(banner).getByRole("button", { name: /riprova/i }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.getByText(/2 in lista/i)).toBeInTheDocument();
+  });
+
+  it("offers the 'Pronti per la porta' checklist", async () => {
+    render(<DoorScanner eventId={EVENT_ID} eventTitle="Monday Night" />);
+    await waitFor(() => expect(screen.getByText(/2 in lista/i)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /pronti per la porta/i })).toBeInTheDocument();
+  });
+});

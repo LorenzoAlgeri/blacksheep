@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
+import "@/components/firma/firma.css";
+import "@/components/firma/area-admin.css";
+import "@/components/firma/area-scanner.css";
+import "@/components/firma/area-public.css";
+import { ToastProvider } from "@/components/firma/toast";
 
 const arialBlack = localFont({
   src: "../fonts/Arial_Black.ttf",
@@ -82,7 +87,7 @@ export default function RootLayout({
           }}
         />
         <div className="hero-blur" aria-hidden />
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
