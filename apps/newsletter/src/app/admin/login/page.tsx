@@ -3,9 +3,8 @@
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import Image from "next/image";
-import { basePath } from "@/lib/base-path";
 import { AsyncButton } from "@/components/firma/AsyncButton";
+import { LogoDraw } from "@/components/firma/admin/LogoDraw";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -93,17 +92,8 @@ function LoginForm() {
 export default function AdminLoginPage() {
   return (
     <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6">
-      <Image
-        src={`${basePath}/bs-logo.svg`}
-        alt="BLACK SHEEP"
-        width={60}
-        height={39}
-        className="mb-8 opacity-20"
-        style={{
-          filter:
-            "brightness(0) saturate(100%) invert(99%) sepia(3%) saturate(200%) hue-rotate(30deg)",
-        }}
-      />
+      {/* F1: the logo draws itself once per session (stroke, then fill). */}
+      <LogoDraw onceKey="admin-login" width={60} height={39} restOpacity={0.2} className="mb-8" />
       <h1 className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream mb-6">
         ADMIN
       </h1>

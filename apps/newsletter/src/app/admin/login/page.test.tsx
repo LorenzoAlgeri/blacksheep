@@ -38,3 +38,10 @@ describe("AdminLoginPage — firma (B2, B10)", () => {
     expect(container.querySelector("form")).toHaveClass("firma-shake");
   });
 });
+
+describe("AdminLoginPage — firma (F1)", () => {
+  it("shows the brand logo as an accessible image", () => {
+    render(<AdminLoginPage />);
+    expect(screen.getByRole("img", { name: "BLACK SHEEP" })).toBeInTheDocument();
+  });
+});
