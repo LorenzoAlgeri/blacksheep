@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { EventsTable } from "@/components/admin/EventsTable";
+import { SkeletonRows } from "@/components/firma/Banner";
 
 export const metadata: Metadata = {
   title: "Eventi — BLACK SHEEP Admin",
@@ -22,7 +23,7 @@ export default function EventsAdminPage() {
           + NUOVO EVENTO
         </Link>
       </div>
-      <Suspense fallback={<p className="font-body text-sm text-bs-cream/30">Caricamento...</p>}>
+      <Suspense fallback={<SkeletonRows rows={5} label="Caricamento eventi" />}>
         <EventsTable />
       </Suspense>
     </div>

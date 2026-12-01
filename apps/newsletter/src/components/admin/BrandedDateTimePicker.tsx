@@ -328,7 +328,9 @@ export function BrandedDateTimePicker({
           aria-modal="false"
           aria-label="Selettore data e ora"
           className={`absolute left-0 right-0 top-full mt-2 z-50 bg-[#0a0a0a]/95 backdrop-blur border border-bs-cream/10 rounded-lg shadow-2xl p-4 ${
-            reducedMotion ? "" : "animate-fade-in-scale"
+            // B9: opens from the top of the field in 200 ms (scale + opacity),
+            // instead of the old 800 ms fade that made the panel jump.
+            reducedMotion ? "" : "firma-picker-panel"
           }`}
         >
           {/* Header: prev arrow · month label · next arrow */}

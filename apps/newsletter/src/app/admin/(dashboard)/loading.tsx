@@ -1,7 +1,10 @@
+import { SkeletonRows } from "@/components/firma/Banner";
+
+/** B7: blurred rows instead of the "Caricamento..." text. */
 export default function AdminLoading() {
   return (
-    <div className="flex items-center justify-center py-20">
-      <span className="font-body text-sm text-bs-cream/40">Caricamento...</span>
+    <div className="mx-auto max-w-2xl py-8">
+      <SkeletonRows rows={6} label="Caricamento" />
     </div>
   );
 }

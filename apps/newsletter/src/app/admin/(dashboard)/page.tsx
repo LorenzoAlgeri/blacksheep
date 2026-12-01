@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SubscriberTable } from "@/components/admin/SubscriberTable";
+import { Banner, SkeletonRows } from "@/components/firma/Banner";
 
 export const metadata: Metadata = {
   title: "Iscritti — BLACK SHEEP Admin",
@@ -18,17 +19,14 @@ export default async function AdminDashboardPage({
   return (
     <div className="mx-auto max-w-2xl py-8">
       {showFeatureDisabledNotice && (
-        <p
-          role="status"
-          className="mb-6 border border-bs-cream/20 bg-bs-cream/5 px-4 py-3 font-body text-sm text-bs-cream/60"
-        >
+        <Banner tone="info" className="mb-6">
           Feature non abilitata.
-        </p>
+        </Banner>
       )}
       <h1 className="font-[family-name:var(--font-brand)] text-xl tracking-wider text-bs-cream mb-4">
         ISCRITTI
       </h1>
-      <Suspense fallback={<p className="font-body text-sm text-bs-cream/30">Caricamento...</p>}>
+      <Suspense fallback={<SkeletonRows rows={6} label="Caricamento iscritti" />}>
         <SubscriberTable />
       </Suspense>
     </div>
