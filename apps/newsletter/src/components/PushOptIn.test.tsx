@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { PushOptIn } from "./PushOptIn";
 
 // ---------------------------------------------------------------------------
@@ -127,5 +127,33 @@ describe("PushOptIn", () => {
     await vi.waitFor(() => {
       expect(screen.getByText("Attiva notifiche")).toBeInTheDocument();
     });
+  });
+});
+
+describe("PushOptIn — F16 bell badge", () => {
+  it("pops the badge on the bell when notifications are turned on now", async () => {
+    setupBrowserAPIs({ existingSubscription: false });
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "BAAAAA";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, json: async () => ({}) })),
+    );
+    const { container } = render(<PushOptIn />);
+    const button = await screen.findByRole("button", { name: /attiva notifiche/i });
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(screen.getByText("Notifiche attive")).toBeInTheDocument());
+    const bell = container.querySelector<HTMLElement>("[data-bell]")!;
+    expect(bell.dataset.pop).toBe("true");
+    expect(bell.querySelector(".bs-bell__badge")).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the badge without the pop when the subscription was already there", async () => {
+    setupBrowserAPIs({ existingSubscription: true });
+    const { container } = render(<PushOptIn />);
+    await vi.waitFor(() => expect(screen.getByText("Notifiche attive")).toBeInTheDocument());
+    const bell = container.querySelector<HTMLElement>("[data-bell]")!;
+    expect(bell.dataset.pop).toBeUndefined();
+    expect(bell.querySelector(".bs-bell__badge")).not.toBeNull();
   });
 });

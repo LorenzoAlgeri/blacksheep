@@ -47,9 +47,15 @@ describe("SubscribeForm", () => {
     await user.click(screen.getByRole("radio", { name: /Donna/i }));
     await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText("CI SEI")).toBeInTheDocument();
-    });
+    // B2: the button says «CI SEI» for a moment, then the success message
+    // replaces the form (the hidden «CI SEI» label exists from the start, so
+    // wait for the instructions instead).
+    await waitFor(
+      () => {
+        expect(screen.getByText(/controlla la tua email/i)).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("shows validation error for invalid email", async () => {
@@ -172,9 +178,12 @@ describe("SubscribeForm", () => {
       await user.type(screen.getByPlaceholderText(/ripeti/i), "test@gmail.com");
       await user.click(screen.getByRole("radio", { name: /Donna/i }));
       await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
-      await waitFor(() => {
-        expect(screen.getByText("CI SEI")).toBeInTheDocument();
-      });
+      await waitFor(
+        () => {
+          expect(screen.getByText(/controlla la tua email/i)).toBeInTheDocument();
+        },
+        { timeout: 3000 },
+      );
     });
 
     it("shows typo suggestion also on confirm field after blur", async () => {
@@ -291,5 +300,34 @@ describe("SubscribeForm — why the optional fields are worth filling", () => {
     const hintId = phone.getAttribute("aria-describedby");
     expect(hintId).toBeTruthy();
     expect(document.getElementById(hintId!)?.textContent).toMatch(/sera|serata|ultimo momento/i);
+  });
+});
+
+describe("SubscribeForm — B2 three-state button", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("goes ISCRIVITI → ISCRIZIONE IN CORSO... → CI SEI, then shows the success message", async () => {
+    let resolve!: (v: unknown) => void;
+    mockFetch.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const user = userEvent.setup();
+    render(<SubscribeForm />);
+    await user.type(screen.getByPlaceholderText("La tua email"), "test@example.com");
+    await user.type(screen.getByPlaceholderText(/ripeti/i), "test@example.com");
+    await user.click(screen.getByRole("radio", { name: /Donna/i }));
+    await user.click(screen.getByRole("button", { name: /ISCRIVITI/i }));
+
+    const pending = await screen.findByRole("button", { name: /ISCRIZIONE IN CORSO/i });
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(pending).toHaveAttribute("data-state", "pending");
+
+    resolve({ ok: true, json: async () => ({ message: "ok" }) });
+    const done = await screen.findByRole("button", { name: /CI SEI/i });
+    expect(done).toHaveAttribute("data-state", "done");
+
+    expect(
+      await screen.findByText(/controlla la tua email/i, {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 });

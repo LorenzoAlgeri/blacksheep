@@ -67,3 +67,21 @@ describe("EventRegisteredPage — phone gate", () => {
     expect(screen.getByRole("heading", { name: /QUALCOSA È ANDATO STORTO/i })).toBeDefined();
   });
 });
+
+describe("EventRegisteredPage — F7", () => {
+  it.each([
+    ["ok", "CI SEI"],
+    ["already", "GIÀ DENTRO"],
+  ])("decodes the %s title once, keeping the exact heading name", async (status, title) => {
+    await renderPage(status);
+    const heading = screen.getByRole("heading", { level: 1, name: title });
+    expect(heading.querySelector(".firma-scramble")).not.toBeNull();
+    expect(heading).toHaveAttribute("translate", "no");
+  });
+
+  it("keeps the other titles plain", async () => {
+    await renderPage("invalid");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.querySelector(".firma-scramble")).toBeNull();
+  });
+});

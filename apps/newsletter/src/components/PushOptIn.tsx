@@ -24,6 +24,9 @@ export function PushOptIn() {
   const [state, setState] = useState<PushState>("loading");
   const [error, setError] = useState<string | null>(null);
   const [isUnsubscribing, setIsUnsubscribing] = useState(false);
+  // F16: true only when the guest turned notifications on in this visit, so the
+  // badge "pops" then and not when the mount check finds an old subscription.
+  const [justActivated, setJustActivated] = useState(false);
 
   useEffect(() => {
     async function checkState() {
@@ -99,6 +102,7 @@ export function PushOptIn() {
         return;
       }
 
+      setJustActivated(true);
       setState("subscribed");
     } catch (err) {
       console.error("[PushOptIn] Subscribe error:", err);
@@ -130,6 +134,7 @@ export function PushOptIn() {
       });
 
       await subscription.unsubscribe();
+      setJustActivated(false);
       setState("available");
     } catch (err) {
       console.error("[PushOptIn] Unsubscribe error:", err);
@@ -148,22 +153,26 @@ export function PushOptIn() {
     return (
       <div className="flex flex-col items-center gap-1 mt-4">
         <div className="flex items-center justify-center gap-2" role="status" aria-live="polite">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-bs-cream/40"
-            aria-hidden="true"
-          >
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
+          {/* F16: the bell takes its badge; it pops (spring) only right after activation. */}
+          <span className="bs-bell" data-bell data-pop={justActivated ? "true" : undefined}>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-bs-cream/40"
+              aria-hidden="true"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span className="bs-bell__badge" aria-hidden="true" />
+          </span>
           <span className="font-body text-[10px] text-bs-cream/30 tracking-wider uppercase">
             Notifiche attive
           </span>

@@ -88,3 +88,36 @@ describe("CompleteProfile", () => {
     expect(screen.getByRole("button", { name: /salva/i })).toBeInTheDocument();
   });
 });
+
+describe("CompleteProfile — B15 one step", () => {
+  it("confirms phone then Instagram one at a time, in place, without moving the rest", async () => {
+    const user = userEvent.setup();
+    render(<CompleteProfile token={TOKEN} />);
+    const intro = screen.getByText(/sera|serata|ultimo momento/i);
+
+    await user.type(screen.getByLabelText(/telefono/i), "3331234567");
+    await user.type(screen.getByLabelText(/instagram/i), "@mario.rossi");
+    await user.click(screen.getByRole("button", { name: /salva/i }));
+
+    const phoneRow = await screen.findByText("+393331234567");
+    const igRow = screen.getByText("@mario.rossi");
+    const phoneItem = phoneRow.closest<HTMLElement>("[data-field]")!;
+    const igItem = igRow.closest<HTMLElement>("[data-field]")!;
+    expect(phoneItem.dataset.field).toBe("phone");
+    expect(igItem.dataset.field).toBe("instagram");
+    expect(phoneItem.style.getPropertyValue("--row-i")).toBe("0");
+    expect(igItem.style.getPropertyValue("--row-i")).toBe("1");
+    // The intro copy is the same node: nothing above the rows was replaced.
+    expect(screen.getByText(/sera|serata|ultimo momento/i)).toBe(intro);
+  });
+
+  it("B10: shakes the phone field on an invalid number and keeps it", async () => {
+    const user = userEvent.setup();
+    render(<CompleteProfile token={TOKEN} />);
+    const input = screen.getByLabelText(/telefono/i);
+    await user.type(input, "123");
+    await user.click(screen.getByRole("button", { name: /salva/i }));
+    expect(input).toHaveClass("firma-shake");
+    expect(input).toHaveValue("123");
+  });
+});

@@ -216,3 +216,20 @@ describe("EventRegistrationForm", () => {
     });
   });
 });
+
+describe("EventRegistrationForm — B10 shake", () => {
+  it("shakes the confirmation field once when the emails differ, keeping both values", async () => {
+    render(<EventRegistrationForm {...baseProps} />);
+    await userEvent.type(screen.getByLabelText(/^Email$/i), "a@example.com");
+    await userEvent.type(screen.getByLabelText(/Conferma email/i), "b@example.com");
+    fireEvent.click(screen.getByRole("button", { name: /Entra in lista/i }));
+    await waitFor(() => expect(screen.getByText(/non coincidono/i)).toBeInTheDocument());
+
+    const confirm = screen.getByLabelText(/Conferma email/i);
+    expect(confirm).toHaveClass("firma-shake");
+    expect(confirm).toHaveValue("b@example.com");
+    expect(screen.getByLabelText(/^Email$/i)).toHaveValue("a@example.com");
+    // Clearing the class on animationend is covered in useShake.test.tsx:
+    // jsdom has no AnimationEvent, so React never sees the event here.
+  });
+});

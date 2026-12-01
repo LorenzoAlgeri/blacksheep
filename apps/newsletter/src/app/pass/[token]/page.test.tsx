@@ -143,3 +143,22 @@ describe("PassPage — attendance is per event", () => {
     expect(columns).toContain("subscriber_id");
   });
 });
+
+describe("PassPage — F6 ticket", () => {
+  it("shows the pass as a ticket with a QR the door scanner accepts", async () => {
+    await renderPass(signCheckinToken(REG_ID, SECRET));
+    const qr = screen.getByRole("img", { name: /qr del pass/i });
+    expect(qr.querySelector("path")?.getAttribute("d")).toBeTruthy();
+    expect(qr.closest("[data-pass-ticket]")).not.toBeNull();
+  });
+
+  it("shows no QR once the entry is used, nor for an invalid pass", async () => {
+    state.attendanceResponse = { data: { attended_at: "2026-09-15T00:30:00.000Z" }, error: null };
+    await renderPass(signCheckinToken(REG_ID, SECRET));
+    expect(screen.queryByRole("img", { name: /qr del pass/i })).toBeNull();
+    cleanup();
+
+    await renderPass(signCheckinToken(REG_ID, "another-signing-secret-at-least-32-chars"));
+    expect(screen.queryByRole("img", { name: /qr del pass/i })).toBeNull();
+  });
+});

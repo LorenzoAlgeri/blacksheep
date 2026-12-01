@@ -1,6 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+
+/** B2: how long the button says «Email inviata» before it can resend again. */
+const SENT_HOLD_MS = 2000;
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 
 type ResendState =
@@ -65,8 +69,19 @@ export function PendingConfirmationDialog({
     }
   };
 
-  const resendLabel = resendState.kind === "sending" ? "Invio in corso..." : "Reinvia email";
-  const resendDisabled = resendState.kind === "sending";
+  // B2: «Email inviata» on the button for a moment, then it can resend again.
+  // The outcome stays in the status line below.
+  const [justSent, setJustSent] = useState(false);
+  const [lastResend, setLastResend] = useState(resendState);
+  if (lastResend !== resendState) {
+    setLastResend(resendState);
+    setJustSent(resendState.kind === "sent");
+  }
+  useEffect(() => {
+    if (!justSent) return;
+    const t = setTimeout(() => setJustSent(false), SENT_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [justSent]);
 
   return (
     <Dialog open={open} onClose={onClose} ariaLabelledBy={titleId} ariaDescribedBy={descId}>
@@ -104,15 +119,13 @@ export function PendingConfirmationDialog({
         >
           Scrivici
         </button>
-        <button
+        <AsyncButton
           type="button"
           onClick={handleResend}
-          disabled={resendDisabled}
-          aria-busy={resendDisabled}
+          state={resendState.kind === "sending" ? "pending" : justSent ? "done" : "idle"}
+          labels={{ idle: "Reinvia email", pending: "Invio in corso...", done: "Email inviata" }}
           className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {resendLabel}
-        </button>
+        />
       </DialogFooter>
     </Dialog>
   );

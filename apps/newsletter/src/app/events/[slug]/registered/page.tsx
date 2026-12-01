@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { GenderGate } from "./GenderGate";
 import { PhoneGate } from "./PhoneGate";
+import { ScrambleText } from "@/components/firma/ScrambleText";
 
 interface StatusContent {
   title: string;
@@ -155,7 +156,12 @@ export default async function EventRegisteredPage({
         className="font-[family-name:var(--font-brand)] text-4xl tracking-wider text-bs-cream mt-8 confirm-title-glow [text-wrap:balance]"
         translate="no"
       >
-        {content.title}
+        {/* F7: the two good outcomes decode once; the others stay plain. */}
+        {status === "ok" || status === "already" ? (
+          <ScrambleText text={content.title} />
+        ) : (
+          content.title
+        )}
       </h1>
 
       <div className="w-full max-w-[200px] mt-6 mb-6">

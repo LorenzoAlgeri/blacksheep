@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
-import { verifyCheckinToken } from "@/lib/qr-token";
+import { buildPassUrl, verifyCheckinToken } from "@/lib/qr-token";
 import { formatEventDate } from "@/lib/dates";
+import { PassTicket } from "@/components/firma/public/PassTicket";
+import { ticketDateParts } from "@/components/firma/public/pass-qr";
 
 export const metadata: Metadata = {
   title: "Il tuo pass — BLACK SHEEP",
@@ -116,9 +118,22 @@ export default async function PassPage({ params }: PageProps) {
               .
             </p>
           ) : (
-            <p className="mt-6 max-w-xs font-body text-sm leading-relaxed text-bs-cream/60 [text-wrap:pretty]">
-              Mostra il QR del PDF allo staff all&apos;ingresso. Non serve fare altro da qui.
-            </p>
+            <>
+              {/* F6 / F17: the same QR as the PDF (it points to this page). */}
+              <PassTicket
+                qrValue={buildPassUrl(
+                  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+                  token,
+                )}
+                day={ticketDateParts(pass.eventDate)?.day}
+                month={ticketDateParts(pass.eventDate)?.month}
+                className="mt-8 w-full max-w-[260px]"
+              />
+              <p className="mt-6 max-w-xs font-body text-sm leading-relaxed text-bs-cream/60 [text-wrap:pretty]">
+                Mostra questo QR, o quello del PDF, allo staff all&apos;ingresso. Non serve fare
+                altro da qui.
+              </p>
+            </>
           )}
         </>
       )}

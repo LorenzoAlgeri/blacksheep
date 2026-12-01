@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { ConfirmMotion } from "@/components/ConfirmMotion";
 import { CompleteProfile } from "@/components/CompleteProfile";
+import { SheepRain } from "@/components/firma/public/SheepRain";
+import { shortHash } from "@/components/firma/public/hash";
 
 export default async function ConfirmPage({
   searchParams,
@@ -13,6 +15,13 @@ export default async function ConfirmPage({
 
   return (
     <ConfirmMotion>
+      {/* F8: the welcome party, once per confirmation, only for a fresh one.
+          Keyed to a hash of the token (the token itself unsubscribes); a link
+          without a token shares one key per browser. Starts once the title has
+          landed in ConfirmMotion's timeline (~1 s). */}
+      {!already && (
+        <SheepRain onceKey={`confirm:${token ? shortHash(token) : "no-token"}`} delayMs={900} />
+      )}
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
         {/* Logo */}
         <div data-confirm="logo">

@@ -4,9 +4,21 @@ import { useState, useCallback } from "react";
 import { basePath } from "@/lib/base-path";
 import type { Gender } from "@/lib/validations";
 
-type RegistrationState =
+/**
+ * The steps that hold a form the guest fills in. While a call is pending or
+ * after it fails, the state remembers which step it came from, so the UI keeps
+ * that same dialog mounted with everything typed in it (roadmap: "Il form
+ * evento riappare vuoto dopo ogni errore").
+ */
+export type RegistrationStep =
   | { kind: "idle" }
-  | { kind: "submitting" }
+  | { kind: "no_subscriber" }
+  | { kind: "gender_required"; email: string; emailConfirmation: string }
+  | { kind: "phone_required"; email: string; emailConfirmation: string };
+
+export type RegistrationState =
+  | RegistrationStep
+  | { kind: "submitting"; from: RegistrationStep }
   | {
       kind: "registered";
       eventTitle: string;
@@ -16,11 +28,24 @@ type RegistrationState =
     }
   | { kind: "pending_subscriber"; email: string }
   | { kind: "already_registered"; eventTitle: string; eventDate: string }
-  | { kind: "no_subscriber" }
   | { kind: "pending_confirmation" }
-  | { kind: "gender_required"; email: string; emailConfirmation: string }
-  | { kind: "phone_required"; email: string; emailConfirmation: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; from: RegistrationStep };
+
+const FALLBACK_ERROR = "Qualcosa non ha funzionato. Riprova tra qualche secondo.";
+
+/** The step the guest is on, also while a call is pending or after it failed. */
+export function currentStep(state: RegistrationState): RegistrationStep | null {
+  if (state.kind === "submitting" || state.kind === "error") return state.from;
+  if (
+    state.kind === "idle" ||
+    state.kind === "no_subscriber" ||
+    state.kind === "gender_required" ||
+    state.kind === "phone_required"
+  ) {
+    return state;
+  }
+  return null;
+}
 
 interface UseEventRegistrationReturn {
   state: RegistrationState;
@@ -46,7 +71,8 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
     async (email: string, emailConfirmation: string) => {
       if (state.kind === "submitting") return;
 
-      setState({ kind: "submitting" });
+      const from: RegistrationStep = { kind: "idle" };
+      setState({ kind: "submitting", from });
       try {
         const res = await fetch(`${basePath}/api/events/register`, {
           method: "POST",
@@ -57,10 +83,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
         const json = await res.json();
 
         if (!res.ok) {
-          setState({
-            kind: "error",
-            message: json.error ?? "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-          });
+          setState({ kind: "error", message: json.error ?? FALLBACK_ERROR, from });
           return;
         }
 
@@ -94,13 +117,10 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
             setState({ kind: "phone_required", email, emailConfirmation });
             break;
           default:
-            setState({ kind: "error", message: "Risposta non riconosciuta." });
+            setState({ kind: "error", message: "Risposta non riconosciuta.", from });
         }
       } catch {
-        setState({
-          kind: "error",
-          message: "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-        });
+        setState({ kind: "error", message: FALLBACK_ERROR, from });
       }
     },
     [eventId, state.kind],
@@ -108,10 +128,11 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
 
   const submitPhone = useCallback(
     async (phone: string, instagram: string | undefined) => {
-      if (state.kind !== "phone_required") return;
+      const from = currentStep(state);
+      if (state.kind === "submitting" || from?.kind !== "phone_required") return;
 
-      const { email, emailConfirmation } = state;
-      setState({ kind: "submitting" });
+      const { email, emailConfirmation } = from;
+      setState({ kind: "submitting", from });
       try {
         const res = await fetch(`${basePath}/api/events/register`, {
           method: "POST",
@@ -122,10 +143,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
         const json = await res.json();
 
         if (!res.ok) {
-          setState({
-            kind: "error",
-            message: json.error ?? "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-          });
+          setState({ kind: "error", message: json.error ?? FALLBACK_ERROR, from });
           return;
         }
 
@@ -147,13 +165,10 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
             });
             break;
           default:
-            setState({ kind: "error", message: "Risposta non riconosciuta." });
+            setState({ kind: "error", message: "Risposta non riconosciuta.", from });
         }
       } catch {
-        setState({
-          kind: "error",
-          message: "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-        });
+        setState({ kind: "error", message: FALLBACK_ERROR, from });
       }
     },
     [eventId, state],
@@ -161,10 +176,11 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
 
   const submitGender = useCallback(
     async (gender: Gender) => {
-      if (state.kind !== "gender_required") return;
+      const from = currentStep(state);
+      if (state.kind === "submitting" || from?.kind !== "gender_required") return;
 
-      const { email, emailConfirmation } = state;
-      setState({ kind: "submitting" });
+      const { email, emailConfirmation } = from;
+      setState({ kind: "submitting", from });
       try {
         const res = await fetch(`${basePath}/api/events/register`, {
           method: "POST",
@@ -175,10 +191,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
         const json = await res.json();
 
         if (!res.ok) {
-          setState({
-            kind: "error",
-            message: json.error ?? "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-          });
+          setState({ kind: "error", message: json.error ?? FALLBACK_ERROR, from });
           return;
         }
 
@@ -205,13 +218,10 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
             setState({ kind: "phone_required", email, emailConfirmation });
             break;
           default:
-            setState({ kind: "error", message: "Risposta non riconosciuta." });
+            setState({ kind: "error", message: "Risposta non riconosciuta.", from });
         }
       } catch {
-        setState({
-          kind: "error",
-          message: "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-        });
+        setState({ kind: "error", message: FALLBACK_ERROR, from });
       }
     },
     [eventId, state],
@@ -227,7 +237,8 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
     ) => {
       if (state.kind === "submitting") return;
 
-      setState({ kind: "submitting" });
+      const from: RegistrationStep = { kind: "no_subscriber" };
+      setState({ kind: "submitting", from });
       try {
         const res = await fetch(`${basePath}/api/events/register-and-subscribe`, {
           method: "POST",
@@ -246,10 +257,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
         const json = await res.json();
 
         if (!res.ok) {
-          setState({
-            kind: "error",
-            message: json.error ?? "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-          });
+          setState({ kind: "error", message: json.error ?? FALLBACK_ERROR, from });
           return;
         }
 
@@ -280,13 +288,10 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
             setState({ kind: "gender_required", email, emailConfirmation: email });
             break;
           default:
-            setState({ kind: "error", message: "Risposta non riconosciuta." });
+            setState({ kind: "error", message: "Risposta non riconosciuta.", from });
         }
       } catch {
-        setState({
-          kind: "error",
-          message: "Qualcosa non ha funzionato. Riprova tra qualche secondo.",
-        });
+        setState({ kind: "error", message: FALLBACK_ERROR, from });
       }
     },
     [eventId, state.kind],

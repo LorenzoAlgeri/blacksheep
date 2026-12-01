@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { formatEventDate } from "@/lib/dates";
+import { EventCountdown } from "@/components/firma/public/EventCountdown";
 
 export interface EventCardData {
   id: string;
@@ -172,22 +173,25 @@ export function EventCard({ event, onRegisterClick, index = 0 }: EventCardProps)
           </p>
           {parts ? (
             <>
-              <span
-                data-bs-day
-                className="block font-[family-name:var(--font-brand)] text-[clamp(5rem,16vw,11rem)] leading-[0.85] tracking-[-0.06em] text-bs-cream"
-              >
-                {parts.day}
-              </span>
-              <div className="flex items-baseline gap-3 mt-3 md:mt-4">
-                <span className="font-[family-name:var(--font-brand)] text-sm md:text-base tracking-[0.4em] text-bs-cream/65 uppercase">
-                  {parts.month}
+              {/* F14: this block morphs into the dialog header (EventsListItems). */}
+              <div data-bs-date-block={event.id}>
+                <span
+                  data-bs-day
+                  className="block font-[family-name:var(--font-brand)] text-[clamp(5rem,16vw,11rem)] leading-[0.85] tracking-[-0.06em] text-bs-cream"
+                >
+                  {parts.day}
                 </span>
-                <span aria-hidden="true" className="text-bs-cream/15">
-                  ·
-                </span>
-                <span className="font-body text-[10px] md:text-xs tracking-[0.25em] text-bs-cream/35 uppercase">
-                  {parts.weekday} {parts.time}
-                </span>
+                <div className="flex items-baseline gap-3 mt-3 md:mt-4">
+                  <span className="font-[family-name:var(--font-brand)] text-sm md:text-base tracking-[0.4em] text-bs-cream/65 uppercase">
+                    {parts.month}
+                  </span>
+                  <span aria-hidden="true" className="text-bs-cream/15">
+                    ·
+                  </span>
+                  <span className="font-body text-[10px] md:text-xs tracking-[0.25em] text-bs-cream/35 uppercase">
+                    {parts.weekday} {parts.time}
+                  </span>
+                </div>
               </div>
               <span className="sr-only">Data evento: {formatEventDate(event.event_date)}</span>
             </>
@@ -241,6 +245,8 @@ export function EventCard({ event, onRegisterClick, index = 0 }: EventCardProps)
           ) : null}
 
           <div className="pt-3">
+            {/* F20: «tra N giorni» / «stasera» in the last week; digits roll. */}
+            {!deadlinePassed && <EventCountdown eventDate={event.event_date} className="mb-3" />}
             {deadlinePassed ? (
               <span className="inline-flex items-center gap-2 min-h-[44px] px-7 py-3 border border-bs-cream/10 text-bs-cream/30 font-[family-name:var(--font-brand)] text-sm tracking-[0.2em] uppercase rounded-sm cursor-not-allowed">
                 Iscrizioni chiuse

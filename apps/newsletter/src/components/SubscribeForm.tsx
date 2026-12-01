@@ -9,6 +9,11 @@ import { basePath } from "@/lib/base-path";
 import { SuccessMessage } from "./SuccessMessage";
 import { validateEmail, type EmailValidation } from "@/lib/email-validation";
 import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { prefersReducedMotion } from "@/components/firma/once";
+
+/** B2: how long the button says «CI SEI» before the success message. */
+const DONE_HOLD_MS = 600;
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -58,6 +63,7 @@ export function SubscribeForm() {
   const instagramErrorId = useId();
 
   const [submitted, setSubmitted] = useState(false);
+  const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [emailSuggestion, setEmailSuggestion] = useState<Suggestion | null>(null);
   const [confirmSuggestion, setConfirmSuggestion] = useState<Suggestion | null>(null);
@@ -77,6 +83,8 @@ export function SubscribeForm() {
   async function onSubmit(data: SubscribeFormData) {
     // Hard block: disposable email detected on either field
     if (emailDisposable || confirmDisposable) return;
+    // Already through: the button is showing «CI SEI» for a beat.
+    if (done) return;
 
     setServerError(null);
     try {
@@ -101,7 +109,13 @@ export function SubscribeForm() {
         setServerError(json.error ?? "Errore. Riprova.");
         return;
       }
-      setSubmitted(true);
+      if (prefersReducedMotion()) {
+        setSubmitted(true);
+        return;
+      }
+      // B2: «CI SEI» on the button for a beat, then the success message.
+      setDone(true);
+      setTimeout(() => setSubmitted(true), DONE_HOLD_MS);
     } catch {
       setServerError("Errore di rete. Riprova.");
     }
@@ -320,35 +334,13 @@ export function SubscribeForm() {
         )}
       </div>
 
-      <button
+      <AsyncButton
         data-motion="cta"
         type="submit"
-        disabled={isSubmitting}
+        state={isSubmitting ? "pending" : done ? "done" : "idle"}
+        labels={{ idle: "ISCRIVITI", pending: "ISCRIZIONE IN CORSO...", done: "CI SEI" }}
         className="w-full bg-bs-cream text-black font-[family-name:var(--font-brand)] text-lg tracking-[0.15em] cta-responsive cta-button rounded-lg disabled:opacity-50 disabled:cursor-not-allowed cta-btn cursor-pointer mt-1"
-      >
-        {isSubmitting ? (
-          <span className="flex items-center justify-center gap-2">
-            <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="3"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              />
-            </svg>
-            ISCRIZIONE IN CORSO...
-          </span>
-        ) : (
-          "ISCRIVITI"
-        )}
-      </button>
+      />
 
       {serverError && (
         <p role="alert" className="font-body text-xs text-bs-burgundy text-center mt-1">

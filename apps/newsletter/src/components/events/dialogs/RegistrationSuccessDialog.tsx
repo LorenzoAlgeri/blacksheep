@@ -3,6 +3,9 @@
 import { useId } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import { formatEventDate } from "@/lib/dates";
+import { ScrambleText } from "@/components/firma/ScrambleText";
+import { PassTicket } from "@/components/firma/public/PassTicket";
+import { passQrValueFromScreenUrl, ticketDateParts } from "@/components/firma/public/pass-qr";
 
 interface RegistrationSuccessDialogProps {
   open: boolean;
@@ -47,10 +50,15 @@ export function RegistrationSuccessDialog({
   const descId = useId();
   const formattedDate = formatEventDate(eventDate);
   const trimmedName = guestName?.trim();
+  // F6: the pass previewed as a ticket, with the same QR as the PDF.
+  const qrValue = passQrValueFromScreenUrl(passUrl);
+  const ticketDate = ticketDateParts(eventDate);
 
   return (
     <Dialog open={open} onClose={onClose} ariaLabelledBy={titleId} ariaDescribedBy={descId}>
-      <DialogHeader id={titleId}>CI SEI</DialogHeader>
+      <DialogHeader id={titleId}>
+        <ScrambleText text="CI SEI" />
+      </DialogHeader>
       <DialogContent id={descId}>
         <p className="mb-4">
           Sei in lista per <strong className="text-bs-cream">{eventTitle}</strong>.
@@ -73,6 +81,14 @@ export function RegistrationSuccessDialog({
         ) : null}
         {passUrl ? (
           <div className="mb-4">
+            {qrValue ? (
+              <PassTicket
+                qrValue={qrValue}
+                day={ticketDate?.day}
+                month={ticketDate?.month}
+                className="mb-4"
+              />
+            ) : null}
             <a
               href={passUrl}
               className="flex min-h-[44px] items-center justify-center rounded-md bg-bs-cream px-6 py-3 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a] transition-opacity hover:opacity-90"

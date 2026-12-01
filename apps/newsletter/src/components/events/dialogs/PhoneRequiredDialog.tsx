@@ -3,6 +3,10 @@
 import { useId, useState } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { useShake } from "@/components/firma/public/useShake";
+
+const INSTAGRAM_ERROR = "Handle Instagram non valido";
 
 interface PhoneRequiredDialogProps {
   open: boolean;
@@ -10,6 +14,8 @@ interface PhoneRequiredDialogProps {
   onSubmit: (phone: string, instagram: string | undefined) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
+  /** Error from the server for the last attempt; the typed values stay. */
+  serverError?: string | null;
 }
 
 /**
@@ -24,6 +30,7 @@ export function PhoneRequiredDialog({
   onSubmit,
   onCancel,
   isSubmitting = false,
+  serverError = null,
 }: PhoneRequiredDialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -34,8 +41,13 @@ export function PhoneRequiredDialog({
   const [phone, setPhone] = useState("");
   const [instagram, setInstagram] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const phoneShake = useShake(error && error !== INSTAGRAM_ERROR ? `${attempt}:${error}` : null);
+  const instagramShake = useShake(error === INSTAGRAM_ERROR ? `${attempt}:${error}` : null);
+  const shownError = error ?? serverError;
 
   function handleSubmit() {
+    setAttempt((n) => n + 1);
     const normalizedPhone = normalizePhone(phone);
     if (!normalizedPhone) {
       setError(
@@ -48,7 +60,7 @@ export function PhoneRequiredDialog({
     if (instagram.trim()) {
       const handle = normalizeInstagramHandle(instagram);
       if (!handle) {
-        setError("Handle Instagram non valido");
+        setError(INSTAGRAM_ERROR);
         return;
       }
       normalizedInstagram = handle;
@@ -88,9 +100,10 @@ export function PhoneRequiredDialog({
                 setPhone(e.target.value);
                 setError(null);
               }}
-              aria-invalid={!!error}
-              aria-describedby={error ? errorId : undefined}
-              className={fieldClass}
+              aria-invalid={!!error && error !== INSTAGRAM_ERROR}
+              aria-describedby={shownError ? errorId : undefined}
+              className={`${fieldClass} ${phoneShake.shakeClass}`}
+              onAnimationEnd={phoneShake.onAnimationEnd}
             />
           </div>
 
@@ -108,13 +121,15 @@ export function PhoneRequiredDialog({
                 setInstagram(e.target.value);
                 setError(null);
               }}
-              className={fieldClass}
+              aria-invalid={error === INSTAGRAM_ERROR}
+              className={`${fieldClass} ${instagramShake.shakeClass}`}
+              onAnimationEnd={instagramShake.onAnimationEnd}
             />
           </div>
 
-          {error && (
+          {shownError && (
             <p id={errorId} role="alert" className="font-body text-xs text-bs-burgundy">
-              {error}
+              {shownError}
             </p>
           )}
         </div>
@@ -127,14 +142,13 @@ export function PhoneRequiredDialog({
         >
           ANNULLA
         </button>
-        <button
+        <AsyncButton
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          state={isSubmitting ? "pending" : "idle"}
+          labels={{ idle: "CONTINUA", pending: "INVIO..." }}
           className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? "INVIO..." : "CONTINUA"}
-        </button>
+        />
       </DialogFooter>
     </Dialog>
   );

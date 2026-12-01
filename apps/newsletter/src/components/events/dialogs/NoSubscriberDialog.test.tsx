@@ -233,3 +233,31 @@ describe("NoSubscriberDialog — submitted state", () => {
     expect(document.getElementById(dialog.getAttribute("aria-describedby")!)).not.toBeNull();
   });
 });
+
+describe("NoSubscriberDialog — firma", () => {
+  it("B10: shakes the phone field once on an invalid number, keeping what was typed", async () => {
+    render(
+      <NoSubscriberDialog open email="user@example.com" onClose={() => {}} onSubmit={vi.fn()} />,
+    );
+    const phone = screen.getByLabelText(/Telefono/i);
+    await userEvent.type(phone, "123");
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+    expect(phone).toHaveClass("firma-shake");
+    expect(phone).toHaveValue("123");
+  });
+
+  it("shows the server error of the last attempt", () => {
+    render(
+      <NoSubscriberDialog
+        open
+        email="user@example.com"
+        onClose={() => {}}
+        onSubmit={vi.fn()}
+        serverError="Errore interno."
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Errore interno.");
+  });
+});

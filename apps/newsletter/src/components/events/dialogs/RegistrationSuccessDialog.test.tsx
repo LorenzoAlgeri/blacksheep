@@ -130,3 +130,26 @@ describe("RegistrationSuccessDialog", () => {
     expect(document.getElementById(describedBy!)).not.toBeNull();
   });
 });
+
+describe("RegistrationSuccessDialog — firma", () => {
+  const VALID_PASS =
+    "https://x.test/newsletter/api/events/pass?pass=BS1.aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb";
+
+  it("F7: the «CI SEI» title decodes, its accessible name stays «CI SEI»", () => {
+    const { container } = render(<RegistrationSuccessDialog {...baseProps} />);
+    expect(screen.getByRole("heading", { name: "CI SEI" })).toBeInTheDocument();
+    expect(container.querySelector(".firma-scramble")).not.toBeNull();
+  });
+
+  it("F6: previews the pass as a ticket with its QR when the pass link carries a pass token", () => {
+    render(<RegistrationSuccessDialog {...baseProps} passUrl={VALID_PASS} />);
+    expect(screen.getByRole("img", { name: /qr del pass/i })).toBeInTheDocument();
+    // The download stays available next to the preview.
+    expect(screen.getByRole("link", { name: /scarica il pass/i })).toBeInTheDocument();
+  });
+
+  it("F6: no ticket preview without a pass token", () => {
+    render(<RegistrationSuccessDialog {...baseProps} passUrl="https://x.test/p" />);
+    expect(screen.queryByRole("img", { name: /qr del pass/i })).toBeNull();
+  });
+});

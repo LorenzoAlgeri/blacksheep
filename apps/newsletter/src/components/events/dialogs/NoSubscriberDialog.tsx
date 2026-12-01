@@ -5,6 +5,8 @@ import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/
 import type { Gender } from "@/lib/validations";
 import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
 import { basePath } from "@/lib/base-path";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { useShake } from "@/components/firma/public/useShake";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -25,6 +27,8 @@ interface NoSubscriberDialogProps {
   ) => void;
   submitted?: boolean;
   isSubmitting?: boolean;
+  /** Error from the server for the last attempt; everything typed stays. */
+  serverError?: string | null;
 }
 
 export function NoSubscriberDialog({
@@ -34,6 +38,7 @@ export function NoSubscriberDialog({
   onSubmit,
   submitted = false,
   isSubmitting = false,
+  serverError = null,
 }: NoSubscriberDialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -51,9 +56,11 @@ export function NoSubscriberDialog({
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [touched, setTouched] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   function handleSubmit() {
     setTouched(true);
+    setAttempt((n) => n + 1);
     if (!selectedGender || !consent) return;
 
     const normalizedPhone = normalizePhone(phone);
@@ -80,6 +87,7 @@ export function NoSubscriberDialog({
 
   const showGenderError = touched && !selectedGender;
   const showConsentError = touched && !consent;
+  const contactShake = useShake(contactError ? `${attempt}:${contactError}` : null);
 
   if (submitted) {
     return (
@@ -176,7 +184,8 @@ export function NoSubscriberDialog({
               }}
               aria-invalid={!!contactError}
               aria-describedby={contactError ? phoneErrorId : undefined}
-              className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+              className={`w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors ${contactShake.shakeClass}`}
+              onAnimationEnd={contactShake.onAnimationEnd}
             />
             {contactError && (
               <p id={phoneErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-2">
@@ -278,6 +287,12 @@ export function NoSubscriberDialog({
               </p>
             )}
           </div>
+
+          {serverError && (
+            <p role="alert" className="font-body text-xs text-bs-burgundy">
+              {serverError}
+            </p>
+          )}
         </div>
       </DialogContent>
       <DialogFooter>
@@ -288,15 +303,13 @@ export function NoSubscriberDialog({
         >
           ANNULLA
         </button>
-        <button
+        <AsyncButton
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting}
-          aria-busy={isSubmitting}
+          state={isSubmitting ? "pending" : "idle"}
+          labels={{ idle: "ISCRIVITI E ENTRA IN LISTA", pending: "INVIO IN CORSO..." }}
           className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? "INVIO IN CORSO..." : "ISCRIVITI E ENTRA IN LISTA"}
-        </button>
+        />
       </DialogFooter>
     </Dialog>
   );

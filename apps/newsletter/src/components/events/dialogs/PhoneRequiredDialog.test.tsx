@@ -96,3 +96,34 @@ describe("PhoneRequiredDialog", () => {
     expect(onCancel).toHaveBeenCalled();
   });
 });
+
+describe("PhoneRequiredDialog — firma", () => {
+  it("B10: shakes the phone field once on an invalid number and keeps what was typed", async () => {
+    const user = userEvent.setup();
+    render(<PhoneRequiredDialog open onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    const input = screen.getByLabelText(/telefono/i);
+    await user.type(input, "123");
+    await user.click(screen.getByRole("button", { name: /continua/i }));
+    expect(input).toHaveClass("firma-shake");
+    expect(input).toHaveValue("123");
+  });
+
+  it("shows the server error of the last attempt", () => {
+    render(
+      <PhoneRequiredDialog
+        open
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+        serverError="Errore interno."
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Errore interno.");
+  });
+
+  it("B2: the button says it is working while the call is pending", () => {
+    render(<PhoneRequiredDialog open onSubmit={vi.fn()} onCancel={vi.fn()} isSubmitting />);
+    const button = screen.getByRole("button", { name: /invio/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+  });
+});

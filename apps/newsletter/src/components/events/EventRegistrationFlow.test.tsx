@@ -232,3 +232,87 @@ describe("EventRegistrationFlow — phone gate", () => {
     expect(phoneBody).toMatchObject({ email: "user@example.com", phone: "+393331234567" });
   });
 });
+
+// Roadmap: "Il form evento riappare vuoto dopo ogni errore". A failed or
+// pending follow-up step used to fall through to the empty email form, so
+// everything typed in the second dialog was lost.
+describe("EventRegistrationFlow — data survives errors", () => {
+  it("keeps the subscribe dialog and what was typed when the call fails", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "no_subscriber" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /ISCRIVITI E ENTRA IN LISTA/i }),
+      ).toBeInTheDocument(),
+    );
+
+    await userEvent.type(screen.getByLabelText(/^Nome/i), "Mario");
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(
+      screen.getByRole("heading", { name: /ISCRIVITI E ENTRA IN LISTA/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Nome/i)).toHaveValue("Mario");
+    expect(screen.getByLabelText(/telefono/i)).toHaveValue("333 123 4567");
+  });
+
+  it("keeps the phone dialog and the number on error, and the retry goes through", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByLabelText(/telefono/i)).toHaveValue("333 123 4567");
+
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /CI SEI/i })).toBeInTheDocument(),
+    );
+    const retryBody = JSON.parse(mockFetch.mock.calls[2][1].body as string);
+    expect(retryBody).toMatchObject({ email: "user@example.com", phone: "+393331234567" });
+  });
+
+  it("keeps the gender dialog on error", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Donna/i })).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByRole("radio", { name: /Donna/i })).toBeChecked();
+  });
+
+  it("keeps the email form filled after a server error", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByLabelText(/^Email$/i)).toHaveValue("user@example.com");
+    expect(screen.getByLabelText(/Conferma email/i)).toHaveValue("user@example.com");
+  });
+});
