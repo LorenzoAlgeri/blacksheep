@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,6 +17,8 @@ interface RegistrationRow {
     name?: string | null;
     status?: string | null;
     gender?: string | null;
+    phone?: string | null;
+    instagram_handle?: string | null;
   } | null;
 }
 
@@ -45,29 +48,36 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
     return Response.json({ error: "Evento non trovato" }, { status: 404 });
   }
 
-  const { data: regData, error: regError } = await supabase
-    .from("list_event_registrations")
-    .select("registered_at, source, subscriber:subscribers(id, email, name, status, gender)")
-    .eq("event_id", id)
-    .order("registered_at", { ascending: false });
+  const { data: regRows, error: regError } = await fetchAllRows((from, to) =>
+    supabase
+      .from("list_event_registrations")
+      .select(
+        "registered_at, source, subscriber:subscribers(id, email, name, status, gender, phone, instagram_handle)",
+      )
+      .eq("event_id", id)
+      .order("registered_at", { ascending: false })
+      .range(from, to),
+  );
+  const regData = regRows as unknown as RegistrationRow[];
 
   if (regError) {
     return Response.json({ error: "Errore database" }, { status: 500 });
   }
 
-  const { data: attendanceData } = await supabase
-    .from("event_attendance")
-    .select("subscriber_id, attended_at")
-    .eq("event_id", id);
-
-  const attendanceMap = new Map(
-    (attendanceData ?? []).map((a: { subscriber_id: string; attended_at: string }) => [
-      a.subscriber_id,
-      a.attended_at,
-    ]),
+  const { data: attendanceData } = await fetchAllRows<{
+    subscriber_id: string;
+    attended_at: string;
+  }>((from, to) =>
+    supabase
+      .from("event_attendance")
+      .select("subscriber_id, attended_at")
+      .eq("event_id", id)
+      .range(from, to),
   );
 
-  const rows = (regData ?? []) as unknown as RegistrationRow[];
+  const attendanceMap = new Map(attendanceData.map((a) => [a.subscriber_id, a.attended_at]));
+
+  const rows = regData;
   const attendedTotal = rows.filter(
     (r) => r.subscriber && attendanceMap.has(r.subscriber.id),
   ).length;
@@ -78,6 +88,8 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
   sheet.columns = [
     { header: "Email", key: "email", width: 30 },
     { header: "Nome", key: "name", width: 20 },
+    { header: "Telefono", key: "phone", width: 18 },
+    { header: "Instagram", key: "instagram", width: 20 },
     { header: "Genere", key: "gender", width: 10 },
     { header: "Iscritto il", key: "registered_at", width: 18 },
     { header: "Fonte", key: "source", width: 12 },
@@ -86,7 +98,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
   ];
 
   sheet.getRow(1).font = { bold: true };
-  sheet.autoFilter = { from: "A1", to: "G1" };
+  sheet.autoFilter = { from: "A1", to: "I1" };
 
   for (const r of rows) {
     const sub = r.subscriber;
@@ -96,6 +108,11 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
     sheet.addRow({
       email: sanitize(sub?.email),
       name: sanitize(sub?.name),
+      // Written raw: ExcelJS emits these as string cells (never formulas), and
+      // both values are already constrained by the DB CHECK to a safe shape.
+      // Keeping the "+" intact is what makes the column usable for WhatsApp.
+      phone: sub?.phone ?? "",
+      instagram: sub?.instagram_handle ?? "",
       gender: sub?.gender === "female" ? "Donna" : sub?.gender === "male" ? "Uomo" : "",
       registered_at: r.registered_at
         ? new Date(r.registered_at).toLocaleString("it-IT", { timeZone: "Europe/Rome" })

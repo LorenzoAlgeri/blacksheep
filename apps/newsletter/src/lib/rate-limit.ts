@@ -109,5 +109,13 @@ export const rateLimitPushSubscribe = createRateLimiter({
   maxRequests: 3,
 });
 
+// /api/subscribers/contact: 5 updates per minute per IP. Higher than the
+// signup limiters on purpose — someone correcting a typo in their own number
+// should not be locked out on the second attempt.
+export const rateLimitContactUpdate = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 5,
+});
+
 export { createRateLimiter };
 export type { RateLimiterConfig, RateLimiter };

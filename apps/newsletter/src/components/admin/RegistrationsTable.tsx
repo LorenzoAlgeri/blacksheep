@@ -3,10 +3,19 @@
 import { useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
+import { MotionConfig, motion } from "motion/react";
 import { Ticket } from "lucide-react";
 import { basePath } from "@/lib/base-path";
 import { calculateStats } from "@/lib/registration-stats";
 import type { Registration, RegistrationStats } from "@/lib/registration-stats";
+import { useToast } from "@/components/firma/toast";
+import { StatusBadge } from "@/components/firma/StatusBadge";
+import { EmptyState } from "@/components/firma/EmptyState";
+import { RollingNumber } from "@/components/firma/RollingNumber";
+import { FirmaIcon } from "@/components/firma/icons";
+import { FilterMenu } from "@/components/firma/admin/FilterMenu";
+import { SearchPill } from "@/components/firma/admin/SearchPill";
+import { downloadExport } from "@/components/firma/admin/download-export";
 
 export type RegistrationRow = {
   id: string;
@@ -44,11 +53,14 @@ type Props = {
   attendedCount?: number;
 };
 
+/** B13: "" (all) is not an option any more: it is the chip's X. */
 const STATUS_FILTERS = [
-  { value: "", label: "TUTTI" },
-  { value: "confirmed", label: "CONFERMATI" },
-  { value: "pending", label: "IN ATTESA" },
-] as const;
+  { value: "confirmed", label: "Confermati" },
+  { value: "pending", label: "In attesa" },
+];
+
+/** F13: the reorder when someone enters (one curve, 300 ms). */
+const REORDER = { layout: { duration: 0.3, ease: [0.16, 1, 0.3, 1] as const } };
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -82,17 +94,56 @@ function GenderLabel({ gender }: { gender: string | null }) {
   return <span className="text-bs-cream/30">—</span>;
 }
 
-function StatusBadge({ status }: { status: string | null }) {
-  if (status === "confirmed") {
+/** B6 — shared badge: confirmed, everything else reads as "In attesa" (as before). */
+function SubscriberStatus({ status }: { status: string | null }) {
+  return <StatusBadge status={status === "confirmed" ? "confirmed" : "pending"} />;
+}
+
+/** F13 — "Segna entrato" turns into "Entrato · Annulla". */
+function AttendanceControl({
+  attended,
+  busy,
+  who,
+  onToggle,
+}: {
+  attended: boolean;
+  busy: boolean;
+  who: string;
+  onToggle: () => void;
+}) {
+  if (!attended) {
     return (
-      <span className="text-bs-green text-xs font-body" aria-label="Confermato">
-        ✓ Confermato
+      <span className="firma-attend">
+        <button
+          type="button"
+          className="firma-attend__mark"
+          onClick={onToggle}
+          disabled={busy}
+          aria-label={`Segna entrato ${who}`}
+        >
+          Segna entrato
+        </button>
       </span>
     );
   }
   return (
-    <span className="text-bs-cream/40 text-xs font-body" aria-label="In attesa">
-      ⏳ In attesa
+    <span className="firma-attend">
+      <span className="firma-attend__done">
+        <FirmaIcon name="check" size={14} />
+        <span>Entrato</span>
+      </span>
+      <span aria-hidden="true" className="text-bs-cream/20">
+        ·
+      </span>
+      <button
+        type="button"
+        className="firma-attend__undo"
+        onClick={onToggle}
+        disabled={busy}
+        aria-label={`Annulla ingresso di ${who}`}
+      >
+        Annulla
+      </button>
     </span>
   );
 }
@@ -111,10 +162,18 @@ export function RegistrationsTable({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const toast = useToast();
   const currentStatus = searchParams.get("status") ?? "";
   const [searchQuery, setSearchQuery] = useState("");
+  /** Optimistic attendance per subscriber id, until the refreshed props agree. */
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
 
-  const visibleRegistrations = searchQuery.trim()
+  const isAttended = (r: RegistrationRow) =>
+    r.subscriber ? (overrides[r.subscriber.id] ?? r.attended) : r.attended;
+
+  const filtered = searchQuery.trim()
     ? registrations.filter((r) => {
         const q = searchQuery.toLowerCase();
         return (
@@ -123,30 +182,75 @@ export function RegistrationsTable({
         );
       })
     : registrations;
+  // F13: whoever is inside sinks to the bottom (within this page).
+  const visibleRegistrations = [...filtered].sort(
+    (a, b) => Number(isAttended(a)) - Number(isAttended(b)),
+  );
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   // Prefer whole-event stats from the server; fall back to the page only if
   // they were not provided (keeps the component usable in isolation/tests).
   const stats = statsProp ?? calculateStats(registrations as Registration[]);
-  const attendedCount = attendedCountProp ?? registrations.filter((r) => r.attended).length;
+  const optimisticDelta = registrations.reduce((sum, r) => {
+    if (!r.subscriber) return sum;
+    const local = overrides[r.subscriber.id];
+    if (local === undefined || local === r.attended) return sum;
+    return sum + (local ? 1 : -1);
+  }, 0);
+  const attendedCount =
+    attendedCountProp !== undefined
+      ? attendedCountProp + optimisticDelta
+      : registrations.filter(isAttended).length;
 
-  async function handleToggleAttendance(subscriberId: string | undefined) {
-    if (!subscriberId) return;
+  async function handleToggleAttendance(reg: RegistrationRow) {
+    const subscriberId = reg.subscriber?.id;
+    if (!subscriberId || busyIds.includes(subscriberId)) return;
+    const previous = isAttended(reg);
+    setOverrides((o) => ({ ...o, [subscriberId]: !previous }));
+    setBusyIds((ids) => [...ids, subscriberId]);
     try {
       const res = await fetch(`${basePath}/api/admin/events/${eventId}/attendance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subscriberId }),
       });
-      if (res.ok) router.refresh();
+      if (!res.ok) throw new Error("attendance failed");
+      // The API is a toggle and answers with the state it reached.
+      const payload = (await res.json().catch(() => ({}))) as { attended?: unknown };
+      if (typeof payload.attended === "boolean") {
+        const reached = payload.attended;
+        setOverrides((o) => ({ ...o, [subscriberId]: reached }));
+      }
+      router.refresh();
     } catch {
-      // Page refresh will show correct state
+      setOverrides((o) => ({ ...o, [subscriberId]: previous }));
+      toast.show({ message: "Presenza non salvata. Riprova.", tone: "error" });
+    } finally {
+      setBusyIds((ids) => ids.filter((id) => id !== subscriberId));
     }
   }
 
-  function buildHref(overrides: Record<string, string>) {
+  async function handleXlsxExport(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    if (exporting) return;
+    setExporting(true);
+    const result = await downloadExport({
+      href: xlsxHref,
+      jobId: `export-xlsx-${eventId}`,
+      label: "Export Excel",
+      fallbackName: "registrazioni.xlsx",
+    });
+    setExporting(false);
+    toast.show(
+      result.ok
+        ? { message: "Export Excel scaricato.", tone: "success" }
+        : { message: result.error, tone: "error" },
+    );
+  }
+
+  function buildHref(changes: Record<string, string>) {
     const params = new URLSearchParams(searchParams.toString());
-    for (const [k, v] of Object.entries(overrides)) {
+    for (const [k, v] of Object.entries(changes)) {
       if (v === "") params.delete(k);
       else params.set(k, v);
     }
@@ -155,260 +259,263 @@ export function RegistrationsTable({
   }
 
   function handleFilterChange(value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "") params.delete("status");
-    else params.set("status", value);
-    params.delete("page"); // reset to page 1
-    router.push(`${pathname}?${params.toString()}`);
+    // Reset to page 1 whatever the filter.
+    router.push(buildHref({ status: value, page: "" }));
+  }
+
+  function whoOf(reg: RegistrationRow): string {
+    return reg.subscriber?.email ?? reg.subscriber?.name ?? "ospite";
   }
 
   return (
-    <div>
-      {/* Stats cards */}
-      <div
-        className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8"
-        aria-label="Statistiche registrazioni"
-        aria-live="polite"
-      >
-        <div className="bg-bs-cream/5 rounded-lg p-4">
-          <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
-            Totale
-          </p>
-          <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream">
-            {stats.total}
-          </p>
+    <MotionConfig reducedMotion="user">
+      <div>
+        {/* Stats cards */}
+        <div
+          className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8"
+          aria-label="Statistiche registrazioni"
+          aria-live="polite"
+        >
+          <div className="bg-bs-cream/5 rounded-lg p-4">
+            <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
+              Totale
+            </p>
+            <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream">
+              {stats.total}
+            </p>
+          </div>
+          <div className="bg-bs-cream/5 rounded-lg p-4">
+            <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
+              Confermati
+            </p>
+            <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-green">
+              {stats.confirmed}
+            </p>
+          </div>
+          <div className="bg-bs-cream/5 rounded-lg p-4 border border-bs-cream/10">
+            <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
+              Donne (omaggio)
+            </p>
+            <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream">
+              {stats.womenConfirmed}
+            </p>
+            <p className="font-body text-[10px] text-bs-cream/30 mt-0.5">{stats.women} totali</p>
+          </div>
+          <div className="bg-bs-cream/5 rounded-lg p-4">
+            <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
+              In attesa
+            </p>
+            <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream/50">
+              {stats.pending}
+            </p>
+          </div>
+          <div className="bg-bs-cream/5 rounded-lg p-4 border border-bs-green/20">
+            <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
+              Presenti
+            </p>
+            <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-green">
+              <RollingNumber value={attendedCount} />
+            </p>
+          </div>
         </div>
-        <div className="bg-bs-cream/5 rounded-lg p-4">
-          <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
-            Confermati
-          </p>
-          <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-green">
-            {stats.confirmed}
-          </p>
-        </div>
-        <div className="bg-bs-cream/5 rounded-lg p-4 border border-bs-cream/10">
-          <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
-            Donne (omaggio)
-          </p>
-          <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream">
-            {stats.womenConfirmed}
-          </p>
-          <p className="font-body text-[10px] text-bs-cream/30 mt-0.5">{stats.women} totali</p>
-        </div>
-        <div className="bg-bs-cream/5 rounded-lg p-4">
-          <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
-            In attesa
-          </p>
-          <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-cream/50">
-            {stats.pending}
-          </p>
-        </div>
-        <div className="bg-bs-cream/5 rounded-lg p-4 border border-bs-green/20">
-          <p className="font-body text-xs text-bs-cream/40 uppercase tracking-widest mb-1">
-            Presenti
-          </p>
-          <p className="font-[family-name:var(--font-brand)] text-2xl text-bs-green">
-            {attendedCount}
-          </p>
-        </div>
-      </div>
 
-      {/* Search box */}
-      <div className="mb-4">
-        <input
-          type="search"
+        {/* Search box */}
+        <SearchPill
+          label="Cerca registrazioni"
           placeholder="Cerca per email o nome..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full bg-transparent border border-bs-cream/20 rounded-md px-3 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/30 focus:outline-none focus:border-bs-cream/40"
-          aria-label="Cerca registrazioni"
+          onChange={setSearchQuery}
+          resultCount={visibleRegistrations.length}
+          className="mb-4"
         />
-      </div>
 
-      {/* Controls: filter + export */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-        {/* Status filter */}
-        <div className="flex gap-1" role="group" aria-label="Filtra per status">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              onClick={() => handleFilterChange(f.value)}
-              className={`font-body text-xs px-3 py-1.5 rounded border transition-colors cursor-pointer ${
-                currentStatus === f.value
-                  ? "border-bs-cream/40 text-bs-cream bg-bs-cream/10"
-                  : "border-bs-cream/10 text-bs-cream/50 hover:text-bs-cream hover:border-bs-cream/20"
-              }`}
-              aria-pressed={currentStatus === f.value}
+        {/* Controls: filter + export */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <FilterMenu
+            label="Stato"
+            options={STATUS_FILTERS}
+            value={currentStatus}
+            onChange={handleFilterChange}
+          />
+
+          {/* Export buttons */}
+          <div className="flex gap-2">
+            <a
+              href={csvHref}
+              download
+              className="font-body text-xs px-4 py-2 rounded border border-bs-cream/20 text-bs-cream/70 hover:text-bs-cream hover:border-bs-cream/40 transition-colors text-center"
             >
-              {f.label}
-            </button>
-          ))}
+              ↓ ESPORTA CSV
+            </a>
+            <a
+              href={xlsxHref}
+              download
+              onClick={handleXlsxExport}
+              aria-busy={exporting}
+              className={`font-body text-xs px-4 py-2 rounded border border-bs-cream/20 text-bs-cream/70 hover:text-bs-cream hover:border-bs-cream/40 transition-colors text-center ${
+                exporting ? "pointer-events-none opacity-50" : ""
+              }`}
+            >
+              {exporting ? "↓ PREPARO EXCEL..." : "↓ ESPORTA EXCEL"}
+            </a>
+          </div>
         </div>
 
-        {/* Export buttons */}
-        <div className="flex gap-2">
-          <a
-            href={csvHref}
-            download
-            className="font-body text-xs px-4 py-2 rounded border border-bs-cream/20 text-bs-cream/70 hover:text-bs-cream hover:border-bs-cream/40 transition-colors text-center"
-          >
-            ↓ ESPORTA CSV
-          </a>
-          <a
-            href={xlsxHref}
-            download
-            className="font-body text-xs px-4 py-2 rounded border border-bs-cream/20 text-bs-cream/70 hover:text-bs-cream hover:border-bs-cream/40 transition-colors text-center"
-          >
-            ↓ ESPORTA EXCEL
-          </a>
-        </div>
-      </div>
-
-      {/* Table */}
-      {visibleRegistrations.length === 0 ? (
-        <p className="font-body text-bs-cream/30 text-center py-12">
-          {total === 0
-            ? "Nessuna registrazione ancora. Le iscrizioni appariranno qui appena gli utenti si registrano."
-            : searchQuery.trim()
-              ? "Nessun risultato per questa ricerca."
-              : "Nessun risultato per questo filtro."}
-        </p>
-      ) : (
-        <>
-          {/* Mobile cards */}
-          <div className="flex flex-col gap-3 sm:hidden">
-            {visibleRegistrations.map((reg) => (
-              <div key={reg.id} className="bg-bs-cream/5 rounded-lg p-4 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-body text-sm text-bs-cream">{reg.subscriber?.email ?? "—"}</p>
-                  <EventCountBadge count={reg.eventCount} />
-                </div>
-                {reg.subscriber?.name && (
-                  <p className="font-body text-xs text-bs-cream/50">{reg.subscriber.name}</p>
-                )}
-                <div className="flex items-center gap-3">
-                  <StatusBadge status={reg.subscriber?.status ?? null} />
-                  <GenderLabel gender={reg.subscriber?.gender ?? null} />
-                </div>
-                <p className="font-body text-xs text-bs-cream/30">
-                  {formatDate(reg.registered_at)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleToggleAttendance(reg.subscriber?.id)}
-                  className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-md font-body text-xs transition-colors cursor-pointer ${
-                    reg.attended
-                      ? "bg-bs-green/20 text-bs-green border border-bs-green/30"
-                      : "bg-bs-cream/5 text-bs-cream/40 border border-bs-cream/10 hover:border-bs-cream/30"
-                  }`}
-                  aria-pressed={reg.attended}
-                  aria-label={reg.attended ? "Rimuovi presenza" : "Segna presente"}
+        {/* Table */}
+        {visibleRegistrations.length === 0 ? (
+          total === 0 ? (
+            <EmptyState
+              index="00"
+              title="Nessuna registrazione ancora."
+              description="Le iscrizioni appariranno qui appena gli utenti si registrano."
+              illustration="empty-list"
+            />
+          ) : searchQuery.trim() ? (
+            <EmptyState
+              title="Nessun risultato per questa ricerca."
+              action={{ label: "Pulisci la ricerca", onClick: () => setSearchQuery("") }}
+            />
+          ) : (
+            <EmptyState
+              title="Nessun risultato per questo filtro."
+              action={{ label: "Togli il filtro", onClick: () => handleFilterChange("") }}
+            />
+          )
+        ) : (
+          <>
+            {/* Mobile cards */}
+            <div className="flex flex-col gap-3 sm:hidden">
+              {visibleRegistrations.map((reg) => (
+                <motion.div
+                  key={reg.id}
+                  layout="position"
+                  transition={REORDER}
+                  className="firma-reveal bg-bs-cream/5 rounded-lg p-4 space-y-1.5"
                 >
-                  {reg.attended ? "✓ Presente" : "Presente"}
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop table */}
-          <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full font-body text-xs" aria-label="Lista registrazioni">
-              <thead>
-                <tr className="text-bs-cream/50 text-left border-b border-bs-cream/10">
-                  <th scope="col" className="pb-2 pr-4">
-                    Email
-                  </th>
-                  <th scope="col" className="pb-2 pr-4">
-                    Nome
-                  </th>
-                  <th scope="col" className="pb-2 pr-4">
-                    Genere
-                  </th>
-                  <th scope="col" className="pb-2 pr-4">
-                    Status
-                  </th>
-                  <th scope="col" className="pb-2 pr-4">
-                    Data
-                  </th>
-                  <th scope="col" className="pb-2 pr-4">
-                    Sorgente
-                  </th>
-                  <th scope="col" className="pb-2">
-                    Presenza
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRegistrations.map((reg) => (
-                  <tr key={reg.id} className="border-b border-bs-cream/5">
-                    <td className="py-2 pr-4 text-bs-cream">
-                      <span className="inline-flex items-center gap-2">
-                        {reg.subscriber?.email ?? "—"}
-                        <EventCountBadge count={reg.eventCount} />
-                      </span>
-                    </td>
-                    <td className="py-2 pr-4 text-bs-cream/60">{reg.subscriber?.name ?? "—"}</td>
-                    <td className="py-2 pr-4">
-                      <GenderLabel gender={reg.subscriber?.gender ?? null} />
-                    </td>
-                    <td className="py-2 pr-4">
-                      <StatusBadge status={reg.subscriber?.status ?? null} />
-                    </td>
-                    <td className="py-2 pr-4 text-bs-cream/40 whitespace-nowrap">
-                      {formatDate(reg.registered_at)}
-                    </td>
-                    <td className="py-2 pr-4 text-bs-cream/30">{reg.source ?? "—"}</td>
-                    <td className="py-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleAttendance(reg.subscriber?.id)}
-                        className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-md font-body text-xs transition-colors cursor-pointer ${
-                          reg.attended
-                            ? "bg-bs-green/20 text-bs-green border border-bs-green/30"
-                            : "bg-bs-cream/5 text-bs-cream/40 border border-bs-cream/10 hover:border-bs-cream/30"
-                        }`}
-                        aria-pressed={reg.attended}
-                        aria-label={reg.attended ? "Rimuovi presenza" : "Segna presente"}
-                      >
-                        {reg.attended ? "✓ Presente" : "Presente"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          {total > pageSize && (
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-body text-xs text-bs-cream/40">
-                Pagina {page} di {totalPages} &middot; {total} registrazioni totali
-              </p>
-              <div className="flex gap-2">
-                <Link
-                  href={buildHref({ page: String(page - 1) })}
-                  aria-disabled={page === 1}
-                  className={`font-body text-xs px-3 py-2 rounded border border-bs-cream/10 text-bs-cream/70 hover:text-bs-cream transition-colors ${
-                    page === 1 ? "pointer-events-none opacity-40" : ""
-                  }`}
-                >
-                  Precedente
-                </Link>
-                <Link
-                  href={buildHref({ page: String(page + 1) })}
-                  aria-disabled={page >= totalPages}
-                  className={`font-body text-xs px-3 py-2 rounded border border-bs-cream/10 text-bs-cream/70 hover:text-bs-cream transition-colors ${
-                    page >= totalPages ? "pointer-events-none opacity-40" : ""
-                  }`}
-                >
-                  Successiva
-                </Link>
-              </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-body text-sm text-bs-cream">
+                      {reg.subscriber?.email ?? "—"}
+                    </p>
+                    <EventCountBadge count={reg.eventCount} />
+                  </div>
+                  {reg.subscriber?.name && (
+                    <p className="font-body text-xs text-bs-cream/50">{reg.subscriber.name}</p>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <SubscriberStatus status={reg.subscriber?.status ?? null} />
+                    <GenderLabel gender={reg.subscriber?.gender ?? null} />
+                  </div>
+                  <p className="font-body text-xs text-bs-cream/30">
+                    {formatDate(reg.registered_at)}
+                  </p>
+                  <AttendanceControl
+                    attended={isAttended(reg)}
+                    busy={!!reg.subscriber && busyIds.includes(reg.subscriber.id)}
+                    who={whoOf(reg)}
+                    onToggle={() => void handleToggleAttendance(reg)}
+                  />
+                </motion.div>
+              ))}
             </div>
-          )}
-        </>
-      )}
-    </div>
+
+            {/* Desktop table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full font-body text-xs" aria-label="Lista registrazioni">
+                <thead>
+                  <tr className="text-bs-cream/50 text-left border-b border-bs-cream/10">
+                    <th scope="col" className="pb-2 pr-4">
+                      Email
+                    </th>
+                    <th scope="col" className="pb-2 pr-4">
+                      Nome
+                    </th>
+                    <th scope="col" className="pb-2 pr-4">
+                      Genere
+                    </th>
+                    <th scope="col" className="pb-2 pr-4">
+                      Status
+                    </th>
+                    <th scope="col" className="pb-2 pr-4">
+                      Data
+                    </th>
+                    <th scope="col" className="pb-2 pr-4">
+                      Sorgente
+                    </th>
+                    <th scope="col" className="pb-2">
+                      Presenza
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRegistrations.map((reg) => (
+                    <motion.tr
+                      key={reg.id}
+                      layout="position"
+                      transition={REORDER}
+                      className="firma-reveal border-b border-bs-cream/5"
+                    >
+                      <td className="py-2 pr-4 text-bs-cream">
+                        <span className="inline-flex items-center gap-2">
+                          {reg.subscriber?.email ?? "—"}
+                          <EventCountBadge count={reg.eventCount} />
+                        </span>
+                      </td>
+                      <td className="py-2 pr-4 text-bs-cream/60">{reg.subscriber?.name ?? "—"}</td>
+                      <td className="py-2 pr-4">
+                        <GenderLabel gender={reg.subscriber?.gender ?? null} />
+                      </td>
+                      <td className="py-2 pr-4">
+                        <SubscriberStatus status={reg.subscriber?.status ?? null} />
+                      </td>
+                      <td className="py-2 pr-4 text-bs-cream/40 whitespace-nowrap">
+                        {formatDate(reg.registered_at)}
+                      </td>
+                      <td className="py-2 pr-4 text-bs-cream/30">{reg.source ?? "—"}</td>
+                      <td className="py-2">
+                        <AttendanceControl
+                          attended={isAttended(reg)}
+                          busy={!!reg.subscriber && busyIds.includes(reg.subscriber.id)}
+                          who={whoOf(reg)}
+                          onToggle={() => void handleToggleAttendance(reg)}
+                        />
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            {total > pageSize && (
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="font-body text-xs text-bs-cream/40">
+                  Pagina {page} di {totalPages} &middot; {total} registrazioni totali
+                </p>
+                <div className="flex gap-2">
+                  <Link
+                    href={buildHref({ page: String(page - 1) })}
+                    aria-disabled={page === 1}
+                    className={`font-body text-xs px-3 py-2 rounded border border-bs-cream/10 text-bs-cream/70 hover:text-bs-cream transition-colors ${
+                      page === 1 ? "pointer-events-none opacity-40" : ""
+                    }`}
+                  >
+                    Precedente
+                  </Link>
+                  <Link
+                    href={buildHref({ page: String(page + 1) })}
+                    aria-disabled={page >= totalPages}
+                    className={`font-body text-xs px-3 py-2 rounded border border-bs-cream/10 text-bs-cream/70 hover:text-bs-cream transition-colors ${
+                      page >= totalPages ? "pointer-events-none opacity-40" : ""
+                    }`}
+                  >
+                    Successiva
+                  </Link>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </MotionConfig>
   );
 }

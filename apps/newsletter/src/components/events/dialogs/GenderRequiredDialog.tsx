@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import type { Gender } from "@/lib/validations";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { useShake } from "@/components/firma/public/useShake";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -13,22 +15,34 @@ interface GenderRequiredDialogProps {
   open: boolean;
   onSubmit: (gender: Gender) => void;
   onCancel: () => void;
+  isSubmitting?: boolean;
+  /** Error from the server for the last attempt; the choice stays. */
+  serverError?: string | null;
 }
 
-export function GenderRequiredDialog({ open, onSubmit, onCancel }: GenderRequiredDialogProps) {
+export function GenderRequiredDialog({
+  open,
+  onSubmit,
+  onCancel,
+  isSubmitting = false,
+  serverError = null,
+}: GenderRequiredDialogProps) {
   const titleId = useId();
   const descId = useId();
   const errorId = useId();
   const [selected, setSelected] = useState<Gender | null>(null);
   const [touched, setTouched] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   function handleSubmit() {
     setTouched(true);
+    setAttempt((n) => n + 1);
     if (!selected) return;
     onSubmit(selected);
   }
 
   const showError = touched && !selected;
+  const shake = useShake(showError ? `${attempt}` : null);
 
   return (
     <Dialog open={open} onClose={onCancel} ariaLabelledBy={titleId} ariaDescribedBy={descId}>
@@ -41,7 +55,10 @@ export function GenderRequiredDialog({ open, onSubmit, onCancel }: GenderRequire
           <legend className="font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2">
             Genere <span aria-hidden="true">*</span>
           </legend>
-          <div className="flex flex-col gap-1.5">
+          <div
+            className={`flex flex-col gap-1.5 ${shake.shakeClass}`}
+            onAnimationEnd={shake.onAnimationEnd}
+          >
             {genderOptions.map(({ value, label }) => (
               <label key={value} className="flex items-center gap-2.5 cursor-pointer group">
                 <input
@@ -66,6 +83,11 @@ export function GenderRequiredDialog({ open, onSubmit, onCancel }: GenderRequire
               Seleziona un&apos;opzione per continuare
             </p>
           )}
+          {serverError && !showError && (
+            <p role="alert" className="font-body text-xs text-bs-burgundy mt-2">
+              {serverError}
+            </p>
+          )}
         </fieldset>
       </DialogContent>
       <DialogFooter>
@@ -76,13 +98,13 @@ export function GenderRequiredDialog({ open, onSubmit, onCancel }: GenderRequire
         >
           ANNULLA
         </button>
-        <button
+        <AsyncButton
           type="button"
           onClick={handleSubmit}
-          className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity"
-        >
-          CONTINUA
-        </button>
+          state={isSubmitting ? "pending" : "idle"}
+          labels={{ idle: "CONTINUA", pending: "INVIO..." }}
+          className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+        />
       </DialogFooter>
     </Dialog>
   );

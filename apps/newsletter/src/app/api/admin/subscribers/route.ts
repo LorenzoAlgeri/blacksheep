@@ -80,9 +80,10 @@ export async function GET(request: NextRequest) {
       confirmed: 0,
       pending: 0,
       blocked: 0,
+      expired: 0,
     };
 
-    for (const entryStatus of ["confirmed", "pending", "blocked"]) {
+    for (const entryStatus of ["confirmed", "pending", "blocked", "expired"]) {
       const { count: entryCount, error: entryError } = await supabase
         .from("subscribers")
         .select("id", { count: "exact", head: true })
@@ -90,8 +91,13 @@ export async function GET(request: NextRequest) {
 
       if (entryError) {
         // Older schemas may not support all status values (e.g. blocked).
-        if (isInvalidStatusValueError(entryError.message) && entryStatus === "blocked") {
-          statusCounts.blocked = 0;
+        // Older schemas may not know every status value yet (blocked landed in
+        // 20260413, expired in 20260831): count it as zero instead of failing.
+        if (
+          isInvalidStatusValueError(entryError.message) &&
+          (entryStatus === "blocked" || entryStatus === "expired")
+        ) {
+          statusCounts[entryStatus] = 0;
           continue;
         }
 

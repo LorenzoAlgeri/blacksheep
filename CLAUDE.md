@@ -120,3 +120,22 @@ Se stai lavorando e non hai consultato nessuna skill negli ultimi 15 minuti, FER
 1. C'e' una skill che potrebbe aiutarmi? → `grep -rl "keyword" ~/.claude/skills/ --include="SKILL.md" | head -5`
 2. Ho seguito il workflow BRAINSTORM → PLAN → TDD → VERIFY?
 3. Ho verificato con verification-before-completion?
+
+---
+
+## Roadmap attiva — LEGGI PRIMA DI PROPORRE LAVORO
+
+La fonte unica di verita' del lavoro da fare e' **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+<rules>
+<rule>A inizio sessione leggi docs/ROADMAP.md: contiene fasi, task con checkbox, decisioni aperte e parcheggio.</rule>
+<rule>Non proporre lavoro che non sia nella roadmap. Se emerge un'idea nuova, aggiungila alla sezione "Parcheggio" con il motivo, non trasformarla in una fase.</rule>
+<rule>Quando chiudi un task, spunta la casella in docs/ROADMAP.md nello STESSO commit del codice e aggiorna la data in cima al file.</rule>
+<rule>La Fase 6 (multi-tenancy) e' bloccata finche' non sono fatte le 10 conversazioni di validazione prezzo. Non iniziarla.</rule>
+<rule>Quando Lorenzo dice che sta per parlare (o sta parlando) con i soci / "i ragazzi" / il team / il locale, apri docs/DOMANDE-PER-IL-TEAM.md e presenta le domande aperte in italiano semplice, senza gergo tecnico, in ordine di quanto bloccano lo sviluppo.</rule>
+<rule>Ogni volta che una scelta di prodotto dipende dai soci e non da noi, aggiungi la domanda a docs/DOMANDE-PER-IL-TEAM.md nello stesso commit del codice che la solleva.</rule>
+</rules>
+
+Un hook SessionStart (`.claude/hooks/roadmap-reminder.sh`) inietta automaticamente i prossimi task
+aperti a ogni avvio. Un task schedulato (`blacksheep-weekly-march`) manda il punto della settimana
+ogni lunedi' mattina.

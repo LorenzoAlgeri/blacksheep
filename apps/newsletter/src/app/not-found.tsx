@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { Illustration } from "@/components/firma/Illustration";
 
 export default function NotFound() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-6 min-h-dvh">
       <div className="text-center space-y-6">
+        {/* G4: the sheep sleeps where there is nothing else to see; a tap wakes it. */}
+        <Illustration name="sleeping-sheep" size={150} className="mx-auto" />
         <p className="font-[family-name:var(--font-brand)] text-[10px] tracking-[0.45em] text-bs-cream/30 uppercase">
           Every Monday
         </p>

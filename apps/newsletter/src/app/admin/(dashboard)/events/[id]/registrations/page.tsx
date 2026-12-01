@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { basePath } from "@/lib/base-path";
 import { RegistrationsTable } from "@/components/admin/RegistrationsTable";
 import type { RegistrationRow } from "@/components/admin/RegistrationsTable";
@@ -94,10 +95,16 @@ export default async function EventRegistrationsPage({ params, searchParams }: P
   }
 
   // Fetch attendance data for this event (all rows, for the per-row toggles).
-  const { data: attendanceData } = await supabase
-    .from("event_attendance")
-    .select("subscriber_id, attended_at")
-    .eq("event_id", id);
+  const { data: attendanceData } = await fetchAllRows<{
+    subscriber_id: string;
+    attended_at: string;
+  }>((from, to) =>
+    supabase
+      .from("event_attendance")
+      .select("subscriber_id, attended_at")
+      .eq("event_id", id)
+      .range(from, to),
+  );
 
   // Whole-event attendance count (exact, server-side) for the "Presenti" card.
   const { count: attendedCount } = await supabase
@@ -105,12 +112,7 @@ export default async function EventRegistrationsPage({ params, searchParams }: P
     .select("subscriber_id", { count: "exact", head: true })
     .eq("event_id", id);
 
-  const attendanceMap = new Map(
-    (attendanceData ?? []).map((a: { subscriber_id: string; attended_at: string }) => [
-      a.subscriber_id,
-      a.attended_at as string,
-    ]),
-  );
+  const attendanceMap = new Map(attendanceData.map((a) => [a.subscriber_id, a.attended_at]));
 
   // Per-subscriber total event registrations (all-time, every event). Fetched
   // for just the subscribers on this event, in id-chunks with pagination.
@@ -193,6 +195,12 @@ export default async function EventRegistrationsPage({ params, searchParams }: P
         <p className="font-body text-sm text-bs-cream/50">
           {event.title} &mdash; {formatEventDate(event.event_date)}
         </p>
+        <Link
+          href={`/admin/events/${id}/scan`}
+          className="mt-4 inline-flex min-h-[44px] items-center rounded-md bg-bs-cream px-5 font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] text-[#0a0a0a] hover:opacity-90 transition-opacity"
+        >
+          Ingressi con il QR
+        </Link>
       </div>
 
       <RegistrationsTable

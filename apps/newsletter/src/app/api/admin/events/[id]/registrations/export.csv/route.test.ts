@@ -29,7 +29,16 @@ vi.mock("@/lib/supabase", () => {
   const listBuilder = {
     select: vi.fn(() => listBuilder),
     eq: vi.fn(() => listBuilder),
-    order: vi.fn(() => Promise.resolve(state.listResponse)),
+    order: vi.fn(() => listBuilder),
+    // The export pages through the rows, the way PostgREST serves them.
+    range: vi.fn((from: number, to: number) => {
+      if (state.listResponse.error) {
+        return Promise.resolve({ data: null, error: state.listResponse.error });
+      }
+      const rows = (state.listResponse.data ?? []) as unknown[];
+      const capped = Math.min(to - from + 1, 1000);
+      return Promise.resolve({ data: rows.slice(from, from + capped), error: null });
+    }),
   };
   return {
     getSupabase: () => ({
@@ -88,8 +97,10 @@ describe("GET /api/admin/events/[id]/registrations/export.csv", () => {
       'filename="event-monday-may-registrations.csv"',
     );
     const text = await res.text();
-    expect(text.split("\n")[0]).toBe("email,name,status,gender,registered_at,source");
-    expect(text).toContain("user@test.com,Mario,confirmed,,2026-05-01T10:00:00Z,form");
+    expect(text.split("\n")[0]).toBe(
+      "email,name,phone,instagram,status,gender,registered_at,source",
+    );
+    expect(text).toContain("user@test.com,Mario,,,confirmed,,2026-05-01T10:00:00Z,form");
   });
 
   it("escapes commas and quotes per RFC 4180", async () => {
@@ -117,7 +128,7 @@ describe("GET /api/admin/events/[id]/registrations/export.csv", () => {
     state.listResponse = { data: [], error: null };
     const res = await GET(req(), ctx());
     const text = await res.text();
-    expect(text).toBe("email,name,status,gender,registered_at,source\n");
+    expect(text).toBe("email,name,phone,instagram,status,gender,registered_at,source\n");
   });
 
   it("returns 500 on supabase error", async () => {
@@ -205,5 +216,52 @@ describe("GET /api/admin/events/[id]/registrations/export.csv", () => {
       const text = await runWithName("=A,B");
       expect(text).toContain('"\'=A,B"');
     });
+  });
+});
+
+describe("GET export.csv — contact columns", () => {
+  it("exports the phone and instagram handle of each registrant", async () => {
+    state.listResponse = {
+      data: [
+        {
+          registered_at: "2026-05-01T10:00:00Z",
+          source: "form",
+          subscriber: {
+            email: "user@test.com",
+            name: "Mario",
+            status: "confirmed",
+            gender: "male",
+            phone: "+393331234567",
+            instagram_handle: "mario_rossi",
+          },
+        },
+      ],
+      error: null,
+    };
+    const res = await GET(req(), ctx());
+    const text = await res.text();
+    // The E.164 number starts with "+", which spreadsheets treat as a formula,
+    // so the SEC-002 guard prefixes it with an apostrophe. Excel then shows
+    // "+393331234567" as text instead of evaluating it as the number
+    // 393331234567. The apostrophe is the intended output, not a bug.
+    expect(text).toContain(
+      "user@test.com,Mario,'+393331234567,mario_rossi,confirmed,male,2026-05-01T10:00:00Z,form",
+    );
+  });
+
+  it("leaves the contact columns empty for a registrant without them", async () => {
+    state.listResponse = {
+      data: [
+        {
+          registered_at: "2026-05-01T10:00:00Z",
+          source: "admin",
+          subscriber: { email: "legacy@test.com", name: null, status: "confirmed", gender: null },
+        },
+      ],
+      error: null,
+    };
+    const res = await GET(req(), ctx());
+    const text = await res.text();
+    expect(text).toContain("legacy@test.com,,,,confirmed,,2026-05-01T10:00:00Z,admin");
   });
 });

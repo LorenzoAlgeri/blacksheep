@@ -6,6 +6,7 @@ import { rateLimitResendConfirmEmail, rateLimitResendConfirmIp } from "@/lib/rat
 import { isAllowedOrigin } from "@/lib/origin-check";
 import { getClientIp } from "@/lib/client-ip";
 import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { optInRestartFields } from "@/lib/opt-in";
 
 /**
  * POST /api/events/resend-confirmation — re-issue confirmation email
@@ -105,6 +106,21 @@ export async function POST(request: NextRequest) {
   if (emailError) {
     console.error("[RESEND_CONFIRM] Resend error:", emailError);
     return Response.json({ error: "Errore nell'invio dell'email." }, { status: 500 });
+  }
+
+  // The new link is only worth something if the row survives the nightly sunset
+  // sweep, so restart that clock (and only that: the follow-up counters belong
+  // to the original cycle). Guarded on 'pending' so a confirm that lands between
+  // the lookup and this update is never touched.
+  const { error: refreshError } = await supabase
+    .from("subscribers")
+    .update({ subscribed_at: optInRestartFields().subscribed_at })
+    .eq("id", subscriber.id)
+    .eq("status", "pending");
+
+  if (refreshError) {
+    // The email is already out: log (no address) and still answer ok.
+    console.error("[RESEND_CONFIRM] subscribed_at refresh error:", refreshError.message);
   }
 
   return Response.json({ ok: true });

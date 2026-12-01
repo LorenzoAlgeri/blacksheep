@@ -3,7 +3,14 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { basePath } from "@/lib/base-path";
+import { Illustration } from "@/components/firma/Illustration";
+import { DissolveRow } from "@/components/firma/public/DissolveRow";
+import { shortHash } from "@/components/firma/public/hash";
+
+const backLinkClass =
+  "mt-6 inline-block font-body text-[10px] uppercase tracking-[0.2em] text-bs-cream/40 underline-offset-4 transition-colors hover:text-bs-cream/70 hover:underline focus-visible:text-bs-cream/70";
 
 function UnsubscribeContent() {
   const searchParams = useSearchParams();
@@ -45,19 +52,35 @@ function UnsubscribeContent() {
           Tutti i tuoi dati sono stati eliminati in modo permanente, come previsto dal GDPR (Art.
           17).
         </p>
+        <Link href="/" className={backLinkClass}>
+          Torna alla newsletter
+        </Link>
       </>
     );
   }
 
   return (
     <>
+      {/* F15: the subscription line crumbles once, then the envelope (G3).
+          The page has only the token, never the email: the line is neutral. */}
+      <div className="bs-unsub-stage">
+        {token ? (
+          <DissolveRow text="NEWSLETTER · EVERY MONDAY" onceKey={`unsub:${shortHash(token)}`} />
+        ) : null}
+        <Illustration name="envelope-gone" size={130} className="bs-unsub-illu" />
+      </div>
       <h1 className="font-[family-name:var(--font-brand)] text-3xl tracking-wider text-bs-cream mb-4">
         DISISCRITTO
       </h1>
-      <p className="font-body text-bs-cream/50 text-base max-w-xs">
-        Non riceverai pi&ugrave; le nostre email. Se cambi idea, puoi sempre reiscriverti dalla
-        pagina principale.
-      </p>
+      <div className="bs-unsub-after">
+        <p className="font-body text-bs-cream/50 text-base max-w-xs">
+          Non riceverai pi&ugrave; le nostre email. Se cambi idea, puoi sempre reiscriverti dalla
+          pagina principale.
+        </p>
+        <Link href="/" className={backLinkClass}>
+          Torna alla newsletter
+        </Link>
+      </div>
 
       {token && (
         <div className="mt-8 border-t border-bs-cream/10 pt-6 max-w-xs">

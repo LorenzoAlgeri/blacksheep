@@ -88,6 +88,23 @@ body::before {
   background: #0a0a0a;
 }
 
+/* === Firma F18 — sections meet with a soft gradient seam, not a hard cut ===
+   Reference: pixlpin.com/d/gradient-blur-section-transition (logic only).
+   The dark band fades in and out over 6rem against the black page, so the
+   change of background reads as one surface. Static CSS: no motion, nothing
+   to reduce. Falls back to the flat colour above where gradients are off. */
+@supports (background: linear-gradient(red, blue)) {
+  .bg-section-dark {
+    background: linear-gradient(
+      to bottom,
+      transparent 0,
+      #0a0a0a clamp(3rem, 8dvh, 6rem),
+      #0a0a0a calc(100% - clamp(3rem, 8dvh, 6rem)),
+      transparent 100%
+    );
+  }
+}
+
 /* === Reduced motion: kill CSS transitions & transforms === */
 @media (prefers-reduced-motion: reduce) {
   .gallery-card img,

@@ -23,9 +23,22 @@ node_modules
 /*.bak
 /lighthouserc.json
 /lighthouse-*.json
-/.env.local
-/.env.*.local
-/.env.production.backup
+# Env files — patterns WITHOUT a leading slash, so they match at every depth.
+# They were rooted before, which protected only the repo root: the app that
+# actually gets built is apps/newsletter, and apps/newsletter/.env.local was
+# being uploaded to the build machine with the service role key, the Resend
+# key, NEXTAUTH_SECRET, the admin password hash and the VAPID private key in
+# it. Worse, `next build` always loads .env.local, so any variable present
+# there and missing from the Vercel project settings gets baked into the
+# production bundle (NEXT_PUBLIC_* ones end up in the browser).
+# Production configuration must come from the Vercel Environment Variables
+# only. Checked on 2026-09-20: of the 14 names in apps/newsletter/.env.local,
+# 13 exist in the Vercel production environment and the 14th
+# (NEXT_PUBLIC_SUPABASE_ANON_KEY) is not referenced anywhere in the code.
+.env.local
+.env.*.local
+.env.local.bak
+.env.production.backup
 /desktop.ini
 
 # Markdown / docs in root and subdirs (keep apps/*/docs/ for build docs)

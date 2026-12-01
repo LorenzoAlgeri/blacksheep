@@ -1,5 +1,6 @@
 import type { EventCardData } from "./EventCard";
 import { EventsListItems } from "./EventsListItems";
+import { Illustration } from "@/components/firma/Illustration";
 
 interface EventsListProps {
   events: EventCardData[];
@@ -50,6 +51,8 @@ export function EventsList({ events }: EventsListProps) {
 
       {isEmpty ? (
         <div className="border border-bs-cream/[0.08] bg-bs-cream/[0.025] px-7 py-12 md:px-10 md:py-16">
+          {/* G4: the sheep sleeps until the next night is announced. */}
+          <Illustration name="sleeping-sheep" size={132} className="mb-6 -ml-2" />
           <p className="font-[family-name:var(--font-brand)] text-sm tracking-[0.25em] uppercase text-bs-cream/45">
             Nessun evento in lista
           </p>

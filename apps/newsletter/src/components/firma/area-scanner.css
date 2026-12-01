@@ -1,0 +1,234 @@
+/* Firma di prodotto — stili dell'area scanner (porta) e invio newsletter.
+   Solo variabili --bs-*, curva --bs-ease-out. Regola dello scanner: l'esito
+   compare subito, nessuna animazione ritarda la lettura del QR successivo. */
+
+/* ---------- F5 Seal at the door ---------- */
+.firma-door {
+  min-height: 7.5rem;
+}
+.firma-seal {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-top: -2.25rem;
+  pointer-events: none;
+  animation: firma-seal-land var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-seal__edge {
+  fill: color-mix(in srgb, var(--bs-green) 85%, var(--bs-black));
+  stroke: var(--bs-cream);
+  stroke-width: 1.5;
+}
+.firma-seal__ring {
+  fill: none;
+  stroke: var(--bs-cream);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+.firma-seal__check {
+  fill: none;
+  stroke: var(--bs-cream);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: firma-seal-check var(--bs-duration-quick) var(--bs-ease-out) 80ms forwards;
+}
+.firma-seal--mark {
+  display: grid;
+  place-items: center;
+  color: var(--bs-cream);
+  opacity: 0.85;
+}
+.firma-door[data-outcome="unknown"] .firma-seal--mark,
+.firma-door[data-outcome="invalid"] .firma-seal--mark {
+  animation: firma-shake 360ms var(--bs-ease-out) 1;
+}
+@keyframes firma-seal-land {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-14deg);
+  }
+}
+@keyframes firma-seal-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- B11 Sync chip ---------- */
+.firma-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid color-mix(in srgb, var(--bs-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--bs-gold) 14%, transparent);
+  color: var(--bs-cream);
+  animation: firma-badge-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-sync[data-state="synced"] {
+  border-color: color-mix(in srgb, var(--bs-green) 90%, var(--bs-cream) 10%);
+  background: color-mix(in srgb, var(--bs-green) 35%, transparent);
+}
+
+/* ---------- F12 Ready checklist ---------- */
+.firma-ready {
+  align-self: flex-start;
+}
+.firma-ready__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.375rem 0.875rem 0.375rem 0.5rem;
+  border-radius: var(--bs-radius-full, 9999px);
+  border: 1px solid var(--firma-line-strong);
+  background: var(--firma-surface-raised);
+  color: var(--bs-cream);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  transition: border-color var(--bs-duration-quick) var(--bs-ease-out);
+}
+.firma-ready__pill[data-complete="true"] {
+  border-color: color-mix(in srgb, var(--bs-green) 90%, var(--bs-cream) 10%);
+}
+.firma-ready__count {
+  color: var(--firma-muted);
+  font-variant-numeric: tabular-nums;
+}
+.firma-ready__ring svg {
+  transform: rotate(-90deg);
+}
+.firma-ready__track,
+.firma-ready__progress {
+  fill: none;
+  stroke-width: 2.5;
+}
+.firma-ready__track {
+  stroke: var(--firma-line-strong);
+}
+.firma-ready__progress {
+  stroke: var(--bs-gold);
+  stroke-linecap: round;
+  stroke-dasharray: 50.27;
+  transition: stroke-dashoffset var(--bs-duration-base) var(--bs-ease-out);
+}
+.firma-ready__pill[data-complete="true"] .firma-ready__progress {
+  stroke: var(--bs-green);
+}
+.firma-ready__list {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--bs-radius-md, 0.5rem);
+  border: 1px solid var(--firma-line);
+  background: var(--firma-surface);
+  transform-origin: top left;
+  animation: firma-menu-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-ready__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  color: var(--firma-muted);
+}
+.firma-ready__item[data-done="true"] {
+  color: var(--bs-cream);
+}
+.firma-ready__tick {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.05rem;
+  border-radius: 9999px;
+  border: 1px solid var(--firma-line-strong);
+}
+.firma-ready__item[data-done="true"] .firma-ready__tick {
+  border-color: transparent;
+  background: var(--bs-green);
+  color: var(--bs-cream);
+  animation: firma-badge-in var(--bs-duration-quick) var(--bs-ease-out) both;
+}
+.firma-ready__hint {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--firma-muted);
+}
+
+/* ---------- F3 Paper plane after a successful send ---------- */
+.firma-plane {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.firma-plane__sheet {
+  width: 9rem;
+  height: 6rem;
+  border-radius: var(--bs-radius-sm, 0.25rem);
+  background: var(--bs-cream);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--bs-black) 60%, transparent);
+  animation: firma-plane-fold 320ms var(--bs-ease-out) forwards;
+}
+.firma-plane__shape {
+  position: absolute;
+  width: 4.5rem;
+  height: 4.5rem;
+  color: var(--bs-cream);
+  opacity: 0;
+  animation: firma-plane-fly 560ms var(--bs-ease-out) 300ms forwards;
+}
+@keyframes firma-plane-fold {
+  60% {
+    transform: scale(0.55) rotateX(55deg);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.3) rotateX(70deg);
+    opacity: 0;
+  }
+}
+@keyframes firma-plane-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-8deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(46vw, -42vh) rotate(-24deg) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firma-seal,
+  .firma-door .firma-seal--mark,
+  .firma-sync,
+  .firma-ready__list,
+  .firma-ready__item[data-done="true"] .firma-ready__tick {
+    animation: none !important;
+  }
+  .firma-seal__check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .firma-ready__progress,
+  .firma-ready__pill {
+    transition: none;
+  }
+  .firma-plane {
+    display: none;
+  }
+}

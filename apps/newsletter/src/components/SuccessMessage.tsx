@@ -1,3 +1,5 @@
+import { ScrambleText } from "@/components/firma/ScrambleText";
+
 export function SuccessMessage() {
   return (
     <div className="flex flex-col items-center gap-4 animate-fade-in-up">
@@ -12,9 +14,12 @@ export function SuccessMessage() {
           className="animate-checkmark"
         />
       </svg>
-      <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream">
-        CI SEI
-      </p>
+      {/* F7: «CI SEI» decodes once; screen readers get the final text. */}
+      <ScrambleText
+        as="p"
+        text="CI SEI"
+        className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream"
+      />
       <p className="font-body text-sm text-bs-cream/50 text-center max-w-[260px] [text-wrap:pretty]">
         Controlla la tua email e conferma l&apos;iscrizione.
       </p>

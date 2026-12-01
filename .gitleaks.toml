@@ -35,4 +35,14 @@ regexes = [
   # Documentation references such as `BLACK SHEEP <noreply@...>` which look
   # like JWT prefixes to over-eager rules
   '''noreply@blacksheep[-.]?community\.com''',
+
+  # Fixture secrets used by the QR check-in tests. They are literal strings
+  # committed on purpose: signing needs *a* secret to prove the signature
+  # changes with it, and the tests must fail loudly if the secret is empty.
+  # They sign nothing outside the test run — no real pass is ever issued with
+  # them. Any NEW test secret must be added here with the same reasoning, or
+  # renamed to match one of these prefixes.
+  '''test-qr-secret-that-is-long-enough-\d+''',
+  '''test-signing-secret-at-least-32-chars-long''',
+  '''another-signing-secret-at-least-32-chars''',
 ]

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useEmailComposer } from "@/hooks/useEmailComposer";
 import { useEventEditor } from "@/hooks/useEventEditor";
 import { useEmailPreview } from "@/hooks/useEmailPreview";
@@ -9,6 +9,8 @@ import { basePath } from "@/lib/base-path";
 import { EditorTab } from "./compose/EditorTab";
 import { TemplatesTab } from "./compose/TemplatesTab";
 import { formatTime } from "./compose/shared";
+import { useToast } from "@/components/firma/toast";
+import { PaperPlane } from "@/components/firma/scanner/PaperPlane";
 
 const inputClass =
   "w-full bg-transparent border border-bs-cream/10 rounded px-3 py-2.5 font-body text-sm text-bs-cream placeholder:text-bs-cream/20 focus:border-bs-cream/30 focus:outline-none transition-colors";
@@ -19,6 +21,18 @@ export function ComposeEditor() {
   const events = useEventEditor(composer.state, composer.set);
   const preview = useEmailPreview(composer.state);
   const sender = useEmailSender();
+  const toast = useToast();
+
+  // B1: every outcome of this page becomes a toast (no undo: e-mails cannot be unsent).
+  useEffect(() => {
+    if (!sender.result) return;
+    toast.show({
+      message: sender.result,
+      tone: sender.result.startsWith("Errore") ? "error" : "success",
+      duration: sender.result.includes("ancora da inviare") ? 12000 : undefined,
+    });
+  }, [sender.result, toast]);
+  const onPlaneDone = useCallback(() => {}, []);
 
   const [tab, setTab] = useState<"editor" | "preview" | "templates">("editor");
   const [uploading, setUploading] = useState(false);
@@ -107,7 +121,11 @@ export function ComposeEditor() {
           setTemplateName={setTemplateName}
           onSaveAsTemplate={saveAsTemplate}
           onResetToDefaults={composer.resetToDefaults}
-          onSend={() => sender.handleSend(composer.state.subject, preview.emailHtml, onSendSuccess)}
+          onSend={(confirmed) =>
+            sender.handleSend(composer.state.subject, preview.emailHtml, onSendSuccess, {
+              confirmed,
+            })
+          }
           onSchedule={() =>
             sender.handleSchedule(composer.state.subject, preview.emailHtml, onSendSuccess)
           }
@@ -132,14 +150,11 @@ export function ComposeEditor() {
         />
       )}
 
-      {/* Result message (visible in all tabs) */}
-      {sender.result && tab !== "editor" && (
-        <p
-          className={`font-body text-sm text-center mt-4 ${sender.result.startsWith("Errore") ? "text-bs-burgundy" : "text-bs-green"}`}
-        >
-          {sender.result}
-        </p>
-      )}
+      {/* F3: the sheet folds into a paper plane after a send to everyone. */}
+      <PaperPlane
+        playKey={sender.lastSend ? `send-${sender.lastSend.id}` : null}
+        onDone={onPlaneDone}
+      />
     </div>
   );
 }

@@ -127,3 +127,16 @@ describe("PendingConfirmationDialog", () => {
     expect(document.getElementById(describedBy!)).not.toBeNull();
   });
 });
+
+describe("PendingConfirmationDialog — B2", () => {
+  it("the button goes «Reinvia email» → «Invio in corso...» → «Email inviata», then back", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
+    render(<PendingConfirmationDialog {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /Reinvia email/i }));
+    const done = await screen.findByRole("button", { name: /Email inviata/i });
+    expect(done).toHaveAttribute("data-state", "done");
+    expect(
+      await screen.findByRole("button", { name: /Reinvia email/i }, { timeout: 4000 }),
+    ).toHaveAttribute("data-state", "idle");
+  });
+});

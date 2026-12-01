@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Gender } from "@/lib/validations";
 import { basePath } from "@/lib/base-path";
+import { PhoneGate } from "./PhoneGate";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -18,7 +19,7 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
   const [selected, setSelected] = useState<Gender | null>(null);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<"ok" | "already" | "error" | null>(null);
+  const [result, setResult] = useState<"ok" | "already" | "error" | "phone" | null>(null);
 
   const showError = touched && !selected;
 
@@ -35,7 +36,10 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
       });
       const data = await res.json();
       if (res.ok) {
-        setResult(data.status === "already" ? "already" : "ok");
+        // A legacy subscriber can be missing both fields: the API answers with
+        // the next one it needs, and we chain straight into the phone step.
+        if (data.status === "phone_required") setResult("phone");
+        else setResult(data.status === "already" ? "already" : "ok");
       } else {
         setResult("error");
       }
@@ -44,6 +48,10 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (result === "phone") {
+    return <PhoneGate token={token} eventSlug={eventSlug} />;
   }
 
   if (result === "ok") {

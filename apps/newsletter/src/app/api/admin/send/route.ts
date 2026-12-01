@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { getResend } from "@/lib/resend";
 import { getSupabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { sendNewsletterSchema } from "@/lib/validations";
 import { runCampaignSend } from "@/lib/send-batch";
 import { buildListUnsubscribeHeaders } from "@/lib/unsubscribe-headers";
@@ -111,10 +112,20 @@ export async function POST(request: Request) {
     return Response.json({ sent: 1, total: 1, target: targetEmail, mode: "single" });
   }
 
-  const { data: subscribers, error: dbError } = await supabase
-    .from("subscribers")
-    .select("email, token")
-    .eq("status", "confirmed");
+  // Paginated on purpose: an uncapped select stops at Supabase's 1000-row
+  // limit, and the campaign would be created for the first thousand confirmed
+  // subscribers while looking complete.
+  const {
+    data: subscribers,
+    error: dbError,
+    truncated,
+  } = await fetchAllRows<{ email: string; token: string }>((from, to) =>
+    supabase.from("subscribers").select("email, token").eq("status", "confirmed").range(from, to),
+  );
+
+  if (truncated) {
+    console.warn("[SEND] Subscriber list hit the safety cap: sending to a partial list");
+  }
 
   if (dbError || !subscribers) {
     console.error("[SEND] Database error fetching subscribers:", dbError?.message);

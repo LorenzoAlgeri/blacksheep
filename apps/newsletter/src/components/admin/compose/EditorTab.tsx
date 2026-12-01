@@ -1,5 +1,5 @@
 import { useRef, useState, type SyntheticEvent } from "react";
-import { Send, Plus, X, Upload, RotateCcw, Clock, Link2, User } from "lucide-react";
+import { Plus, X, Upload, RotateCcw, Link2, User } from "lucide-react";
 import { PALETTE_PRESETS } from "@/lib/email-template";
 import { buildEventRegistrationUrl, insertAtCursor } from "@/lib/email-campaign";
 import { EventPickerDialog, type PickableEvent } from "@/components/admin/EventPickerDialog";
@@ -8,6 +8,8 @@ import type { useEventEditor } from "@/hooks/useEventEditor";
 import type { useEmailSender } from "@/hooks/useEmailSender";
 import { Divider, Toggle } from "./shared";
 import { EventBlock } from "./EventBlock";
+import { SendActions } from "./SendActions";
+import { RollingNumber } from "@/components/firma/RollingNumber";
 
 export function EditorTab({
   state,
@@ -39,7 +41,7 @@ export function EditorTab({
   setTemplateName: (v: string) => void;
   onSaveAsTemplate: () => void;
   onResetToDefaults: () => void;
-  onSend: () => void;
+  onSend: (confirmed: boolean) => void;
   onSchedule: () => void;
   inputClass: string;
   labelClass: string;
@@ -516,8 +518,10 @@ export function EditorTab({
         {sender.subscriberCount !== null && sender.deliveryTarget === "all" && (
           <p className="font-body text-xs text-bs-cream/30 text-center py-1">
             Questa newsletter verr&agrave; inviata a{" "}
-            <span className="text-bs-cream/50 font-medium">{sender.subscriberCount}</span> iscritti
-            confermati
+            <span className="text-bs-cream/50 font-medium">
+              <RollingNumber value={sender.subscriberCount} />
+            </span>{" "}
+            iscritti confermati
           </p>
         )}
 
@@ -619,45 +623,18 @@ export function EditorTab({
 
         <Divider />
 
-        {/* Action buttons */}
-        {sender.showSchedule ? (
-          <button
-            onClick={onSchedule}
-            disabled={
-              sender.sending || !state.subject.trim() || !state.title.trim() || !sender.scheduleDate
-            }
-            className="w-full flex items-center justify-center gap-2 bg-bs-cream text-black font-[family-name:var(--font-brand)] text-sm tracking-[0.15em] py-3.5 rounded hover:bg-bs-cream/90 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Clock size={16} />
-            {sender.sending ? "..." : "PROGRAMMA"}
-          </button>
-        ) : (
-          <button
-            onClick={onSend}
-            disabled={
-              sender.sending ||
-              !state.subject.trim() ||
-              !state.title.trim() ||
-              !sender.canSendToCurrentTarget
-            }
-            className="w-full flex items-center justify-center gap-2 bg-bs-cream text-black font-[family-name:var(--font-brand)] text-sm tracking-[0.15em] py-3.5 rounded hover:bg-bs-cream/90 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Send size={16} />
-            {sender.sending
-              ? "INVIO IN CORSO..."
-              : sender.deliveryTarget === "all"
-                ? "INVIA NEWSLETTER"
-                : "INVIA TEST NEWSLETTER"}
-          </button>
-        )}
-
-        {sender.result && (
-          <p
-            className={`font-body text-sm text-center ${sender.result.startsWith("Errore") ? "text-bs-burgundy" : "text-bs-green"}`}
-          >
-            {sender.result}
-          </p>
-        )}
+        {/* Action buttons — firma F2 (hold to send to everyone) and B2 (three-state buttons).
+            Outcomes are shown as toasts by ComposeEditor (B1). */}
+        <SendActions
+          deliveryTarget={sender.deliveryTarget}
+          sending={sender.sending}
+          canSend={!!state.subject.trim() && !!state.title.trim() && sender.canSendToCurrentTarget}
+          showSchedule={sender.showSchedule}
+          canSchedule={!!state.subject.trim() && !!state.title.trim() && !!sender.scheduleDate}
+          subscriberCount={sender.subscriberCount}
+          onSend={onSend}
+          onSchedule={onSchedule}
+        />
       </div>
     </>
   );

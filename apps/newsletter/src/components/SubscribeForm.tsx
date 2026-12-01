@@ -8,6 +8,12 @@ import { GENDER_VALUES, type Gender } from "@/lib/validations";
 import { basePath } from "@/lib/base-path";
 import { SuccessMessage } from "./SuccessMessage";
 import { validateEmail, type EmailValidation } from "@/lib/email-validation";
+import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { prefersReducedMotion } from "@/components/firma/once";
+
+/** B2: how long the button says «CI SEI» before the success message. */
+const DONE_HOLD_MS = 600;
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -21,11 +27,24 @@ const subscribeFormSchema = z
     emailConfirmation: z.email("Inserisci un'email valida"),
     gender: z.enum(GENDER_VALUES, { error: "Seleziona un'opzione" }),
     name: z.string().max(100).optional(),
+    // Optional here by product decision (D1): on the newsletter form an extra
+    // required field costs signups. It becomes mandatory only when registering
+    // for an event.
+    phone: z.string().optional(),
+    instagram: z.string().optional(),
     website: z.string().optional(),
   })
   .refine((d) => d.email.toLowerCase() === d.emailConfirmation.toLowerCase(), {
     message: "Le due email non coincidono",
     path: ["emailConfirmation"],
+  })
+  .refine((d) => !d.phone?.trim() || normalizePhone(d.phone) !== null, {
+    message: "Numero di telefono non valido",
+    path: ["phone"],
+  })
+  .refine((d) => !d.instagram?.trim() || normalizeInstagramHandle(d.instagram) !== null, {
+    message: "Handle Instagram non valido",
+    path: ["instagram"],
   });
 
 type SubscribeFormData = z.infer<typeof subscribeFormSchema>;
@@ -37,8 +56,14 @@ export function SubscribeForm() {
   const emailErrorId = useId();
   const confirmErrorId = useId();
   const genderErrorId = useId();
+  const phoneFieldId = useId();
+  const phoneErrorId = useId();
+  const phoneHintId = useId();
+  const instagramFieldId = useId();
+  const instagramErrorId = useId();
 
   const [submitted, setSubmitted] = useState(false);
+  const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [emailSuggestion, setEmailSuggestion] = useState<Suggestion | null>(null);
   const [confirmSuggestion, setConfirmSuggestion] = useState<Suggestion | null>(null);
@@ -58,6 +83,8 @@ export function SubscribeForm() {
   async function onSubmit(data: SubscribeFormData) {
     // Hard block: disposable email detected on either field
     if (emailDisposable || confirmDisposable) return;
+    // Already through: the button is showing «CI SEI» for a beat.
+    if (done) return;
 
     setServerError(null);
     try {
@@ -68,6 +95,12 @@ export function SubscribeForm() {
           email: data.email,
           gender: data.gender,
           name: data.name,
+          // Normalized client-side too, so what the user sees confirmed is what
+          // gets stored; the server re-normalizes anyway.
+          phone: data.phone?.trim() ? (normalizePhone(data.phone) ?? undefined) : undefined,
+          instagram: data.instagram?.trim()
+            ? (normalizeInstagramHandle(data.instagram) ?? undefined)
+            : undefined,
           website: data.website,
         }),
       });
@@ -76,7 +109,13 @@ export function SubscribeForm() {
         setServerError(json.error ?? "Errore. Riprova.");
         return;
       }
-      setSubmitted(true);
+      if (prefersReducedMotion()) {
+        setSubmitted(true);
+        return;
+      }
+      // B2: «CI SEI» on the button for a beat, then the success message.
+      setDone(true);
+      setTimeout(() => setSubmitted(true), DONE_HOLD_MS);
     } catch {
       setServerError("Errore di rete. Riprova.");
     }
@@ -247,35 +286,61 @@ export function SubscribeForm() {
         />
       </div>
 
-      <button
+      <div data-motion="input">
+        <label htmlFor={phoneFieldId} className="sr-only">
+          Telefono (opzionale)
+        </label>
+        <input
+          id={phoneFieldId}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="Telefono (opzionale)"
+          aria-invalid={!!errors.phone}
+          // The hint stays announced even while an error is showing: it is the
+          // reason someone types a number they would otherwise skip.
+          aria-describedby={errors.phone ? `${phoneErrorId} ${phoneHintId}` : phoneHintId}
+          className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
+          {...register("phone")}
+        />
+        {errors.phone && (
+          <p id={phoneErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-1">
+            {errors.phone.message}
+          </p>
+        )}
+        <p id={phoneHintId} className="font-body text-[10px] text-bs-cream/40 mt-1">
+          Serve solo per avvisarti se cambia qualcosa la sera stessa.
+        </p>
+      </div>
+
+      <div data-motion="input">
+        <label htmlFor={instagramFieldId} className="sr-only">
+          Instagram (opzionale)
+        </label>
+        <input
+          id={instagramFieldId}
+          type="text"
+          autoComplete="off"
+          placeholder="Instagram (opzionale)"
+          aria-invalid={!!errors.instagram}
+          aria-describedby={errors.instagram ? instagramErrorId : undefined}
+          className="w-full bg-bs-cream/[0.02] border-0 border-b border-bs-cream/60 rounded-md px-3 input-responsive input-field font-body text-sm text-bs-cream placeholder:text-bs-cream/90 focus:outline-none focus:border-b-bs-cream/70 focus-visible:border-b-bs-cream focus:ring-0 transition-colors duration-200"
+          {...register("instagram")}
+        />
+        {errors.instagram && (
+          <p id={instagramErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-1">
+            {errors.instagram.message}
+          </p>
+        )}
+      </div>
+
+      <AsyncButton
         data-motion="cta"
         type="submit"
-        disabled={isSubmitting}
+        state={isSubmitting ? "pending" : done ? "done" : "idle"}
+        labels={{ idle: "ISCRIVITI", pending: "ISCRIZIONE IN CORSO...", done: "CI SEI" }}
         className="w-full bg-bs-cream text-black font-[family-name:var(--font-brand)] text-lg tracking-[0.15em] cta-responsive cta-button rounded-lg disabled:opacity-50 disabled:cursor-not-allowed cta-btn cursor-pointer mt-1"
-      >
-        {isSubmitting ? (
-          <span className="flex items-center justify-center gap-2">
-            <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="3"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              />
-            </svg>
-            ISCRIZIONE IN CORSO...
-          </span>
-        ) : (
-          "ISCRIVITI"
-        )}
-      </button>
+      />
 
       {serverError && (
         <p role="alert" className="font-body text-xs text-bs-burgundy text-center mt-1">

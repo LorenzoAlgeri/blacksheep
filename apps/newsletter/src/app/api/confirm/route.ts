@@ -1,7 +1,18 @@
 import { NextRequest } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { getResend } from "@/lib/resend";
+import { sendWithRetry } from "@/lib/send-with-retry";
 import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
+
+/**
+ * Same pass link as /api/events/register (copied: a route file cannot export
+ * helpers). Omitted when the secret is unset, since the pass endpoint would
+ * answer 500 and an email with a dead button is worse than one with no button.
+ */
+function buildPassUrlForEmail(siteUrl: string, token: string, slug: string): string | undefined {
+  if (!process.env.QR_SIGNING_SECRET) return undefined;
+  return `${siteUrl}/api/events/pass?token=${token}&event_slug=${encodeURIComponent(slug)}`;
+}
 
 export async function GET(request: NextRequest) {
   const supabase = getSupabase();
@@ -14,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   const { data: subscriber } = await supabase
     .from("subscribers")
-    .select("id, email, status, token")
+    .select("id, email, name, status, token")
     .eq("token", token)
     .single();
 
@@ -67,7 +78,7 @@ export async function GET(request: NextRequest) {
         // Load event — must be published with deadline not passed
         const { data: event } = await supabase
           .from("list_events")
-          .select("id, title, event_date, venue, description, status, registration_deadline")
+          .select("id, slug, title, event_date, venue, description, status, registration_deadline")
           .eq("id", intent.event_id)
           .single();
 
@@ -94,12 +105,17 @@ export async function GET(request: NextRequest) {
           continue;
         }
 
-        // Send event confirmation email (best-effort)
-        const { error: emailError } = await getResend().emails.send({
+        // Send event confirmation email. The registration is committed, so a
+        // failure here is logged and never undoes it.
+        const resend = getResend();
+        const emailPayload = {
           from: process.env.RESEND_FROM_EMAIL ?? "BLACK SHEEP <noreply@blacksheep.community>",
+          replyTo: process.env.REPLY_TO_EMAIL ?? undefined,
           to: subscriber.email,
           subject: `Sei in lista — ${event.title}`,
           html: renderEventRegistrationEmail({
+            passUrl: buildPassUrlForEmail(siteUrl, subscriber.token, event.slug),
+            name: subscriber.name ?? undefined,
             eventTitle: event.title,
             eventDate: event.event_date,
             eventVenue: event.venue,
@@ -107,10 +123,25 @@ export async function GET(request: NextRequest) {
             unsubscribeUrl,
             siteUrl,
           }),
-        });
+        };
+        // Same key on every attempt: a retry after a 5xx or a dropped connection
+        // may follow a message that was in fact delivered, and must not send it
+        // twice.
+        const idempotencyKey = `confirm-event/${subscriber.id}/${event.id}`;
 
-        if (emailError) {
-          console.error("[CONFIRM] Event email error:", emailError);
+        const emailResult = await sendWithRetry(() =>
+          resend.emails.send(emailPayload, { idempotencyKey }),
+        );
+
+        if (emailResult.error) {
+          // No address and no provider message: both can contain it.
+          console.error("[CONFIRM] Event email not sent", {
+            attempts: emailResult.attempts,
+            statusCode: emailResult.error.statusCode ?? null,
+            code: emailResult.error.name ?? null,
+            subscriberId: subscriber.id,
+            eventId: event.id,
+          });
         }
 
         anyEventProcessed = true;
@@ -124,7 +155,12 @@ export async function GET(request: NextRequest) {
     console.error("[CONFIRM] Intent processing error:", err);
   }
 
-  const redirectUrl = anyEventProcessed ? "/newsletter/confirm?event=true" : "/newsletter/confirm";
+  // The token travels on to the confirm page so it can offer the optional
+  // phone/Instagram step. It is the same token that was already in the URL the
+  // person just clicked — no new exposure.
+  const confirmParams = new URLSearchParams({ token });
+  if (anyEventProcessed) confirmParams.set("event", "true");
+  const redirectUrl = `/newsletter/confirm?${confirmParams.toString()}`;
 
   return Response.redirect(new URL(redirectUrl, request.url));
 }

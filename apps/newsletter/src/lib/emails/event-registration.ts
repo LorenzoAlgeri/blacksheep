@@ -1,5 +1,25 @@
 import { escapeHtml } from "@/lib/html";
 
+/*
+ * Colours: off-black on purpose, never #000000.
+ *
+ * A client that decides an email is not dark-mode aware will adapt it itself,
+ * and "adapt" means invert: a black email landed on a dark-themed iPhone as a
+ * white one (reported 2026-09-20 — the giveaway was the CTA, cream-on-dark in
+ * the source and dark-on-cream on the phone).
+ *
+ * So the email declares `light dark`, not `dark`. Declaring a single scheme is
+ * how you get treated as unaware: the pair means "I handle both myself, leave
+ * me alone". The colours stay hard-coded dark inline either way, so a light
+ * client still gets the dark email.
+ *
+ * Backgrounds are also off-black rather than #000000 (#121212 page, #1a1a1a
+ * card), and the text #FFFFF3 rather than #FFFFFF, for the mirror-image reason:
+ * the pure values are the ones colour-adaptation algorithms grab first.
+ *
+ * Do not "clean this up" back to #000000 / #FFFFFF.
+ */
+
 interface EventRegistrationEmailArgs {
   /** Subscriber name. If empty/omitted, heading falls back to "SEI IN LISTA". */
   name?: string;
@@ -15,6 +35,12 @@ interface EventRegistrationEmailArgs {
   unsubscribeUrl: string;
   /** Base site URL (used for privacy link). */
   siteUrl: string;
+  /**
+   * Full URL of the door pass PDF (/api/events/pass?…). Escaped as an href.
+   * When omitted the whole pass block disappears, so an event without a pass
+   * simply sends the email it used to send.
+   */
+  passUrl?: string;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat("it-IT", {
@@ -44,8 +70,16 @@ function formatEventDate(value: string | Date): string {
  *  - Description block is omitted entirely if the field is undefined or null.
  */
 export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): string {
-  const { name, eventTitle, eventDate, eventVenue, eventDescription, unsubscribeUrl, siteUrl } =
-    args;
+  const {
+    name,
+    eventTitle,
+    eventDate,
+    eventVenue,
+    eventDescription,
+    unsubscribeUrl,
+    siteUrl,
+    passUrl,
+  } = args;
 
   const heading =
     name && name.length > 0 ? `${escapeHtml(name.toUpperCase())}, SEI IN LISTA` : "SEI IN LISTA";
@@ -53,6 +87,18 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
   const safeTitle = escapeHtml(eventTitle);
   const safeVenue = escapeHtml(eventVenue);
   const formattedDate = escapeHtml(formatEventDate(eventDate));
+
+  const passBlock = passUrl
+    ? `
+        <!-- Spacer -->
+        <tr><td style="height:36px;font-size:0;line-height:0;">&nbsp;</td></tr>
+
+        <!-- Door pass -->
+        <tr><td align="center" style="padding:0 40px;">
+          <a href="${escapeHtml(passUrl)}" style="display:inline-block;padding:14px 28px;background:#FFFFF3;color:#03124A;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:0.15em;text-decoration:none;border-radius:6px;">SCARICA IL PASS</a>
+          <p style="margin:12px 0 0;font-size:11px;line-height:1.5;color:rgba(255,255,243,0.35);">Mostra il codice all'ingresso. Salvalo sul telefono: la rete in zona non e' sempre buona.</p>
+        </td></tr>`
+    : "";
 
   const descriptionBlock =
     eventDescription && eventDescription.length > 0
@@ -65,24 +111,24 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
 
   return `
 <!DOCTYPE html>
-<html lang="it" style="background-color:#000000;color-scheme:dark;">
+<html lang="it" style="background-color:#121212;color-scheme:light dark;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <style>
-    :root { color-scheme: dark; }
-    body, .body-bg { background-color: #000000 !important; }
-    u + .body-bg { background-color: #000000 !important; }
-    [data-ogsc] body { background-color: #000000 !important; }
+    :root { color-scheme: light dark; }
+    body, .body-bg { background-color: #121212 !important; }
+    u + .body-bg { background-color: #121212 !important; }
+    [data-ogsc] body { background-color: #121212 !important; }
   </style>
 </head>
-<body class="body-bg" style="margin:0;padding:0;background-color:#000000;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div class="body-bg" style="background-color:#000000;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#000000;">
+<body class="body-bg" style="margin:0;padding:0;background-color:#121212;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div class="body-bg" style="background-color:#121212;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#121212;">
     <tr><td align="center" style="padding:0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#0a0a0a;border:1px solid rgba(255,255,243,0.06);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#1a1a1a;border:1px solid rgba(255,255,243,0.06);">
 
         <!-- Spacer top -->
         <tr><td style="height:60px;font-size:0;line-height:0;">&nbsp;</td></tr>
@@ -130,7 +176,7 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
         <!-- Event venue -->
         <tr><td align="center" style="padding:8px 40px 0;">
           <p style="margin:0;font-size:12px;letter-spacing:0.05em;color:rgba(255,255,243,0.45);">${safeVenue}</p>
-        </td></tr>${descriptionBlock}
+        </td></tr>${descriptionBlock}${passBlock}
 
         <!-- Spacer -->
         <tr><td style="height:48px;font-size:0;line-height:0;">&nbsp;</td></tr>

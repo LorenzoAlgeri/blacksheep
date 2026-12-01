@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { basePath } from "@/lib/base-path";
+import { useToast } from "@/components/firma/toast";
+import { StatusBadge } from "@/components/firma/StatusBadge";
+import { SkeletonRows } from "@/components/firma/Banner";
+import { EmptyState } from "@/components/firma/EmptyState";
 
 type CampaignHistoryItem = {
   id: string;
@@ -33,18 +37,22 @@ function sourceLabel(source: string): string {
   return source === "scheduled" ? "Programmato" : "Manuale";
 }
 
-function statusLabel(row: CampaignHistoryItem): string {
-  if (row.recipientCount === 0) return "—";
-  if (row.canResume) return `Parziale · ${row.pendingCount} mancanti`;
-  return "Completata";
+/** B6 — one badge for the campaign state: queued, partial or sent. */
+function CampaignStatus({ row }: { row: CampaignHistoryItem }) {
+  if (row.recipientCount === 0) return <span className="text-bs-cream/30">—</span>;
+  if (row.canResume) {
+    return <StatusBadge status="pending" label={`Parziale · ${row.pendingCount} mancanti`} />;
+  }
+  if (!row.sentAt) return <StatusBadge status="scheduled" />;
+  return <StatusBadge status="sent" />;
 }
 
 export function NewsletterHistory() {
+  const toast = useToast();
   const [rows, setRows] = useState<CampaignHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,7 +105,6 @@ export function NewsletterHistory() {
       }
 
       setBusyId(row.id);
-      setFeedback(null);
       try {
         const response = await fetch(
           `${basePath}/api/admin/send/${encodeURIComponent(row.id)}/resume`,
@@ -109,7 +116,7 @@ export function NewsletterHistory() {
         );
         const payload = await response.json();
         if (!response.ok) {
-          setFeedback(`Errore: ${payload.error ?? response.statusText}`);
+          toast.show({ message: `Errore: ${payload.error ?? response.statusText}`, tone: "error" });
         } else {
           const { delivered, retryable, failed, status, sent, total } = payload as {
             delivered: number;
@@ -121,18 +128,20 @@ export function NewsletterHistory() {
           };
           const statusBit =
             status === "complete" ? "completata" : `parziale (${total - sent} ancora da inviare)`;
-          setFeedback(
-            `Resume ${statusBit}: ${delivered} consegnate, ${retryable} da riprovare, ${failed} fallite definitivamente.`,
-          );
+          // E-mails cannot be called back: no Annulla.
+          toast.show({
+            message: `Resume ${statusBit}: ${delivered} consegnate, ${retryable} da riprovare, ${failed} fallite definitivamente.`,
+            tone: failed > 0 ? "error" : "success",
+          });
           await load();
         }
       } catch {
-        setFeedback("Errore di rete durante il resume.");
+        toast.show({ message: "Errore di rete durante il resume.", tone: "error" });
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, toast],
   );
 
   return (
@@ -141,19 +150,19 @@ export function NewsletterHistory() {
         STORICO APERTURE NEWSLETTER
       </h2>
 
-      {feedback && (
-        <p className="font-body text-xs text-bs-cream/70 mb-2" role="status">
-          {feedback}
-        </p>
-      )}
-
       <div className="border border-bs-cream/10 rounded-lg overflow-hidden">
-        {loading && <p className="font-body text-sm text-bs-cream/35 p-4">Caricamento...</p>}
+        {loading && <SkeletonRows rows={4} label="Caricamento storico" />}
 
         {!loading && error && <p className="font-body text-sm text-bs-burgundy p-4">{error}</p>}
 
         {!loading && !error && rows.length === 0 && (
-          <p className="font-body text-sm text-bs-cream/35 p-4">Nessun invio ancora tracciato.</p>
+          <EmptyState
+            index="00"
+            title="Nessun invio ancora tracciato."
+            description="Qui compaiono gli invii, con aperture e consegne."
+            illustration="envelope-gone"
+            action={{ label: "Aggiorna", onClick: () => void load() }}
+          />
         )}
 
         {!loading && !error && rows.length > 0 && (
@@ -174,7 +183,10 @@ export function NewsletterHistory() {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id} className="border-b border-bs-cream/5 last:border-b-0">
+                  <tr
+                    key={row.id}
+                    className="firma-reveal border-b border-bs-cream/5 last:border-b-0"
+                  >
                     <td className="py-2 px-3 text-bs-cream/55 whitespace-nowrap">
                       {formatDateTime(row.sentAt ?? row.createdAt)}
                     </td>
@@ -194,12 +206,8 @@ export function NewsletterHistory() {
                     <td className="py-2 px-3 text-bs-cream/70 whitespace-nowrap">
                       {row.sentCount}
                     </td>
-                    <td
-                      className={`py-2 px-3 whitespace-nowrap ${
-                        row.canResume ? "text-bs-burgundy" : "text-bs-green"
-                      }`}
-                    >
-                      {statusLabel(row)}
+                    <td className="py-2 px-3 whitespace-nowrap">
+                      <CampaignStatus row={row} />
                     </td>
                     <td className="py-2 px-3 text-bs-green whitespace-nowrap">{row.openRate}%</td>
                     <td className="py-2 px-3 whitespace-nowrap">

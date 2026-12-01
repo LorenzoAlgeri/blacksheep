@@ -355,6 +355,17 @@ describe("BrandedDateTimePicker — accessibility & motion", () => {
     await user.click(screen.getByRole("button", { name: /apri selettore data/i }));
     const dialog = screen.getByRole("dialog");
     expect(dialog.className).not.toMatch(/animate-fade-in-scale/);
+    expect(dialog.className).not.toMatch(/firma-picker-panel/);
+  });
+
+  it("B9: the panel opens from the field with the short firma animation", async () => {
+    const user = userEvent.setup();
+    render(<BrandedDateTimePicker value="2026-01-15T20:00" onChange={() => {}} />);
+    await user.click(screen.getByRole("button", { name: /apri selettore data/i }));
+    const dialog = screen.getByRole("dialog");
+    // 200 ms scale + opacity from the top of the field, not the old 800 ms fade.
+    expect(dialog.className).toMatch(/firma-picker-panel/);
+    expect(dialog.className).not.toMatch(/animate-fade-in-scale/);
   });
 
   it("popover dialog exposes role=dialog and aria-modal=false (non-modal)", async () => {

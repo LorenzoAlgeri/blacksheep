@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // ---------------------------------------------------------------------------
 // Hoisted state — shared across vi.mock() factories
@@ -17,6 +17,8 @@ const { state } = vi.hoisted(() => ({
     fromCalls: [] as string[],
     /** Track actual Resend send() calls */
     sendCalls: 0,
+    /** Every payload passed to subscribers.upsert() */
+    upsertPayloads: [] as Record<string, unknown>[],
   },
 }));
 
@@ -41,7 +43,8 @@ vi.mock("@/lib/supabase", () => {
     b.eq = vi.fn(() => b);
     b.single = vi.fn(singleResolve);
     b.maybeSingle = vi.fn(maybeSingleResult);
-    b.upsert = vi.fn(() => {
+    b.upsert = vi.fn((payload: unknown) => {
+      state.upsertPayloads.push(payload as Record<string, unknown>);
       const inner: Record<string, (...a: unknown[]) => unknown> = {};
       inner.select = vi.fn(() => ({
         single: vi.fn(() =>
@@ -103,6 +106,7 @@ let POST: (req: Request) => Promise<Response>;
 beforeEach(async () => {
   vi.resetModules();
   state.lookupResult = null;
+  state.upsertPayloads = [];
   state.upsertToken = "upsert-token-abc";
   state.upsertError = null;
   state.resendError = null;
@@ -211,5 +215,87 @@ describe("POST /api/subscribe — email send behaviour [SEC-MED-05]", () => {
     state.lookupResult = { id: "sub-3", token: "tok-3", status: "blocked" };
     await POST(makeReq());
     expect(state.sendCalls).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fase 0 — phone + instagram are optional here (decision D1)
+// ---------------------------------------------------------------------------
+describe("POST /api/subscribe — contact fields", () => {
+  it("persists the normalized phone and instagram handle", async () => {
+    state.lookupResult = null;
+    await POST(makeReq({ phone: "333 123 4567", instagram: "@Lorenzo.Algerii" }));
+    expect(state.upsertPayloads[0]).toMatchObject({
+      phone: "+393331234567",
+      instagram_handle: "lorenzo.algerii",
+    });
+  });
+
+  it("leaves the contact columns untouched when the fields are absent", async () => {
+    state.lookupResult = null;
+    await POST(makeReq());
+    // undefined (not null): an upsert must never wipe a number collected earlier
+    expect(state.upsertPayloads[0].phone).toBeUndefined();
+    expect(state.upsertPayloads[0].instagram_handle).toBeUndefined();
+  });
+
+  it("still subscribes when only the phone is given", async () => {
+    state.lookupResult = null;
+    const res = await POST(makeReq({ phone: "+39 333 123 4567" }));
+    expect(res.status).toBe(200);
+    expect(state.upsertPayloads[0].phone).toBe("+393331234567");
+  });
+
+  it("rejects an unparsable phone with 400", async () => {
+    state.lookupResult = null;
+    const res = await POST(makeReq({ phone: "chiamami" }));
+    expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A re-subscription is a NEW opt-in: it must restart the sunset / follow-up
+// cycle, otherwise the cron expires the person (old subscribed_at) before they
+// can confirm and the confirm link answers "invalid".
+// ---------------------------------------------------------------------------
+describe("POST /api/subscribe — opt-in cycle restart", () => {
+  const FIXED_NOW = "2026-10-07T10:00:00.000Z";
+
+  beforeEach(() => {
+    // Only Date is faked: promises and timers keep running for real.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(FIXED_NOW));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["a brand-new subscriber", null],
+    ["an unsubscribed subscriber", { id: "sub-u", token: "tok-u", status: "unsubscribed" }],
+    ["an expired subscriber", { id: "sub-x", token: "tok-x", status: "expired" }],
+  ])("restarts the cycle for %s", async (_label, lookup) => {
+    state.lookupResult = lookup;
+    await POST(makeReq());
+    expect(state.upsertPayloads).toHaveLength(1);
+    expect(state.upsertPayloads[0]).toMatchObject({
+      status: "pending",
+      subscribed_at: FIXED_NOW,
+      follow_up_count: 0,
+      follow_up_last_sent_at: null,
+    });
+  });
+
+  // Characterization: these already pass, they guard the rows that must never be
+  // rewritten (and the deliberate "already pending: do not resend" rule).
+  it.each([
+    ["confirmed", { id: "sub-c", token: "tok-c", status: "confirmed" }],
+    ["blocked", { id: "sub-b", token: "tok-b", status: "blocked" }],
+    ["pending", { id: "sub-p", token: "tok-p", status: "pending" }],
+  ])("characterization: never upserts a %s subscriber", async (_label, lookup) => {
+    state.lookupResult = lookup;
+    await POST(makeReq());
+    expect(state.upsertPayloads).toHaveLength(0);
   });
 });

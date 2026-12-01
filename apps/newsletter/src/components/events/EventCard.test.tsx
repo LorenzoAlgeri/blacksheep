@@ -226,3 +226,28 @@ describe("EventCard V1 Editorial Drama", () => {
     expect(document.querySelector("[data-bs-line]")).not.toBeNull();
   });
 });
+
+describe("EventCard — firma", () => {
+  it("F14: marks its date block with the event id, so the dialog can morph from it", () => {
+    const { container } = render(<EventCard event={event} onRegisterClick={() => {}} />);
+    const dateBlock = container.querySelector(`[data-bs-date-block="${event.id}"]`);
+    expect(dateBlock).not.toBeNull();
+    expect(dateBlock).toContainElement(container.querySelector("[data-bs-day]") as HTMLElement);
+  });
+
+  it("F20: shows «tra N giorni» when the event is less than a week away", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-12T10:00:00Z"));
+    const { container } = render(<EventCard event={event} onRegisterClick={() => {}} />);
+    expect(container.querySelector("[data-countdown]")).toHaveTextContent(/giorni/);
+    vi.useRealTimers();
+  });
+
+  it("F20: no countdown when the event is far away", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-01T10:00:00Z"));
+    const { container } = render(<EventCard event={event} onRegisterClick={() => {}} />);
+    expect(container.querySelector("[data-countdown]")).toBeNull();
+    vi.useRealTimers();
+  });
+});

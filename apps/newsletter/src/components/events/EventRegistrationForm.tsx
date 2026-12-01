@@ -5,6 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { validateEmail, type EmailValidation } from "@/lib/email-validation";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { useShake } from "@/components/firma/public/useShake";
 
 const formSchema = z
   .object({
@@ -46,8 +48,17 @@ export function EventRegistrationForm({
     register,
     handleSubmit,
     setValue,
-    formState: { errors },
+    formState: { errors, submitCount },
   } = useForm<FormData>({ resolver: zodResolver(formSchema), mode: "onBlur" });
+
+  // B10: the field with the error shakes once per submit attempt; the
+  // values stay where they are (react-hook-form keeps them).
+  const emailShake = useShake(
+    errors.email?.message ? `${submitCount}:${errors.email.message}` : null,
+  );
+  const confirmShake = useShake(
+    errors.emailConfirmation?.message ? `${submitCount}:${errors.emailConfirmation.message}` : null,
+  );
 
   function onValid(data: FormData) {
     // Hard block: disposable email detected
@@ -98,7 +109,8 @@ export function EventRegistrationForm({
           placeholder="La tua email"
           aria-invalid={!!errors.email || !!emailDisposable}
           aria-describedby={errors.email || emailDisposable ? emailErrorId : undefined}
-          className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+          className={`w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors ${emailShake.shakeClass}`}
+          onAnimationEnd={emailShake.onAnimationEnd}
           {...emailReg}
           onBlur={(e) => {
             emailReg.onBlur(e);
@@ -148,7 +160,8 @@ export function EventRegistrationForm({
           aria-describedby={
             errors.emailConfirmation || confirmDisposable ? confirmErrorId : undefined
           }
-          className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+          className={`w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors ${confirmShake.shakeClass}`}
+          onAnimationEnd={confirmShake.onAnimationEnd}
           {...confirmReg}
           onBlur={(e) => {
             confirmReg.onBlur(e);
@@ -190,14 +203,12 @@ export function EventRegistrationForm({
         </p>
       )}
 
-      <button
+      <AsyncButton
         type="submit"
-        disabled={isSubmitting}
-        aria-busy={isSubmitting}
+        state={isSubmitting ? "pending" : "idle"}
+        labels={{ idle: "Entra in lista", pending: "Invio in corso..." }}
         className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.2em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-2"
-      >
-        {isSubmitting ? "Invio in corso..." : "Entra in lista"}
-      </button>
+      />
     </form>
   );
 }

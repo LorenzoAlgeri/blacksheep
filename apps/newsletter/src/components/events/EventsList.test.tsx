@@ -96,3 +96,22 @@ describe("EventsList", () => {
     expect(section.textContent).toMatch(/nessun evento/i);
   });
 });
+
+describe("EventsList — G4 sleeping sheep", () => {
+  it("adds the sleeping sheep to the empty state, keeping the copy", () => {
+    const { container } = render(<EventsList events={[]} />);
+    expect(container.querySelector('[data-illustration="sleeping-sheep"]')).not.toBeNull();
+    expect(screen.getByText(/nessun evento in lista/i)).toBeInTheDocument();
+  });
+
+  it("does not show it when there are events", () => {
+    const { container } = render(
+      <EventsList
+        events={[
+          { id: "1", slug: "a", title: "A", event_date: "2026-05-15T21:00:00Z", venue: "V" },
+        ]}
+      />,
+    );
+    expect(container.querySelector('[data-illustration="sleeping-sheep"]')).toBeNull();
+  });
+});

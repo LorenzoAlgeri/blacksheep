@@ -95,4 +95,31 @@ describe("renderConfirmationEmail", () => {
     // Heading is rendered uppercase; we generate the heading text uppercase
     expect(html).toContain("LORENZO, SEI DEI NOSTRI!");
   });
+
+  // Gmail's app on iOS does not honour `color-scheme`: in its dark theme it
+  // runs its own colour inversion over the message, and a background of pure
+  // #000000 is exactly what it flips — which is how a black BLACK SHEEP email
+  // arrived on Lorenzo's phone as a white one on 2026-09-20. An off-black sits
+  // outside the range Gmail treats as invertible, so the email stays dark.
+  // Same reason the text is #FFFFF3 and not #FFFFFF.
+  it("uses no pure black, which Gmail's dark mode inverts into a white email", () => {
+    const html = renderConfirmationEmail(baseArgs);
+    expect(html).not.toMatch(/#000000/i);
+    expect(html).not.toMatch(/#000/i);
+  });
+
+  it("uses no pure white either", () => {
+    const html = renderConfirmationEmail(baseArgs);
+    expect(html).not.toMatch(/#ffffff/i);
+    expect(html).not.toMatch(/#fff/i);
+  });
+
+  // Both schemes, not just "dark": declaring one is how an email gets treated
+  // as dark-mode-unaware, and an unaware email is one the client feels free to
+  // invert. The colours stay dark inline regardless of what the client picks.
+  it("declares that it handles both colour schemes itself", () => {
+    const html = renderConfirmationEmail(baseArgs);
+    expect(html).toMatch(/name="color-scheme"[^>]*content="light dark"/i);
+    expect(html).toMatch(/name="supported-color-schemes"[^>]*content="light dark"/i);
+  });
 });

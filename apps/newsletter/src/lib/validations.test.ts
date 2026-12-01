@@ -6,6 +6,7 @@ import {
   sendNewsletterSchema,
   scheduleNewsletterSchema,
   eventRegisterSchema,
+  registerAndSubscribeSchema,
   resendConfirmationSchema,
   contactHelpSchema,
   adminEventSchema,
@@ -464,5 +465,95 @@ describe("adminEventSchema", () => {
   it("accepts description as null", () => {
     const result = adminEventSchema.safeParse({ ...baseInput, description: null });
     expect(result.success).toBe(true);
+  });
+});
+
+// ============================================================
+// Fase 0 — phone + instagram handle
+// Phone is optional on the newsletter form, required when registering
+// for an event (decision D1 in docs/ROADMAP.md).
+// ============================================================
+
+describe("subscribeSchema — contact fields", () => {
+  const base = { email: "user@example.com", gender: "female" as const };
+
+  it("accepts a subscription without phone or instagram", () => {
+    expect(subscribeSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("normalizes a provided phone to E.164", () => {
+    const result = subscribeSchema.safeParse({ ...base, phone: "333 123 4567" });
+    expect(result.success && result.data.phone).toBe("+393331234567");
+  });
+
+  it("treats an empty phone string as absent", () => {
+    const result = subscribeSchema.safeParse({ ...base, phone: "" });
+    expect(result.success && result.data.phone).toBeUndefined();
+  });
+
+  it("rejects an unparsable phone", () => {
+    expect(subscribeSchema.safeParse({ ...base, phone: "chiamami" }).success).toBe(false);
+  });
+
+  it("normalizes a provided instagram handle", () => {
+    const result = subscribeSchema.safeParse({ ...base, instagram: "@Lorenzo.Algerii" });
+    expect(result.success && result.data.instagram).toBe("lorenzo.algerii");
+  });
+
+  it("treats an empty instagram string as absent", () => {
+    const result = subscribeSchema.safeParse({ ...base, instagram: "" });
+    expect(result.success && result.data.instagram).toBeUndefined();
+  });
+
+  it("rejects an instagram handle with spaces", () => {
+    expect(subscribeSchema.safeParse({ ...base, instagram: "non valido" }).success).toBe(false);
+  });
+});
+
+describe("registerAndSubscribeSchema — phone required", () => {
+  const base = {
+    eventId: "11111111-1111-4111-8111-111111111111",
+    email: "user@example.com",
+    gender: "female" as const,
+    consentVersion: "v1.0" as const,
+  };
+
+  it("rejects an event registration without phone", () => {
+    expect(registerAndSubscribeSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("rejects an event registration with an empty phone", () => {
+    expect(registerAndSubscribeSchema.safeParse({ ...base, phone: "" }).success).toBe(false);
+  });
+
+  it("accepts and normalizes a valid phone", () => {
+    const result = registerAndSubscribeSchema.safeParse({ ...base, phone: "+39 333 123 4567" });
+    expect(result.success && result.data.phone).toBe("+393331234567");
+  });
+
+  it("keeps instagram optional", () => {
+    const result = registerAndSubscribeSchema.safeParse({ ...base, phone: "3331234567" });
+    expect(result.success && result.data.instagram).toBeUndefined();
+  });
+});
+
+describe("eventRegisterSchema — phone completion", () => {
+  const base = {
+    eventId: "11111111-1111-4111-8111-111111111111",
+    email: "user@example.com",
+    emailConfirmation: "user@example.com",
+  };
+
+  it("accepts a registration without phone (subscriber already has one)", () => {
+    expect(eventRegisterSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("normalizes the phone when the subscriber is completing it", () => {
+    const result = eventRegisterSchema.safeParse({ ...base, phone: "02 1234567" });
+    expect(result.success && result.data.phone).toBe("+39021234567");
+  });
+
+  it("rejects an unparsable phone", () => {
+    expect(eventRegisterSchema.safeParse({ ...base, phone: "1" }).success).toBe(false);
   });
 });

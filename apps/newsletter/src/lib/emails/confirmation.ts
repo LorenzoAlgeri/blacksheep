@@ -1,5 +1,25 @@
 import { escapeHtml } from "@/lib/html";
 
+/*
+ * Colours: off-black on purpose, never #000000.
+ *
+ * A client that decides an email is not dark-mode aware will adapt it itself,
+ * and "adapt" means invert: a black email landed on a dark-themed iPhone as a
+ * white one (reported 2026-09-20 — the giveaway was the CTA, cream-on-dark in
+ * the source and dark-on-cream on the phone).
+ *
+ * So the email declares `light dark`, not `dark`. Declaring a single scheme is
+ * how you get treated as unaware: the pair means "I handle both myself, leave
+ * me alone". The colours stay hard-coded dark inline either way, so a light
+ * client still gets the dark email.
+ *
+ * Backgrounds are also off-black rather than #000000 (#121212 page, #1a1a1a
+ * card), and the text #FFFFF3 rather than #FFFFFF, for the mirror-image reason:
+ * the pure values are the ones colour-adaptation algorithms grab first.
+ *
+ * Do not "clean this up" back to #000000 / #FFFFFF.
+ */
+
 interface ConfirmationEmailArgs {
   /** Subscriber name. If empty/omitted, the heading falls back to "SEI DEI NOSTRI!". */
   name?: string;
@@ -23,7 +43,7 @@ interface ConfirmationEmailArgs {
  *    interpolation; URL inputs (confirmUrl, unsubscribeUrl, siteUrl) are
  *    expected to be valid URLs and are NOT escaped (HTML attribute usage).
  *  - The function is pure: same args → same string. No I/O.
- *  - Style guide aligned with brand (Arial Black, cream #FFFFF3 over #000000).
+ *  - Style guide aligned with brand (Arial Black, cream #FFFFF3 over #121212).
  *
  * Reused by /api/events/resend-confirmation in Phase 4 (same HTML payload).
  */
@@ -39,24 +59,24 @@ export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
 
   return `
 <!DOCTYPE html>
-<html lang="it" style="background-color:#000000;color-scheme:dark;">
+<html lang="it" style="background-color:#121212;color-scheme:light dark;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <style>
-    :root { color-scheme: dark; }
-    body, .body-bg { background-color: #000000 !important; }
-    u + .body-bg { background-color: #000000 !important; }
-    [data-ogsc] body { background-color: #000000 !important; }
+    :root { color-scheme: light dark; }
+    body, .body-bg { background-color: #121212 !important; }
+    u + .body-bg { background-color: #121212 !important; }
+    [data-ogsc] body { background-color: #121212 !important; }
   </style>
 </head>
-<body class="body-bg" style="margin:0;padding:0;background-color:#000000;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div class="body-bg" style="background-color:#000000;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#000000;">
+<body class="body-bg" style="margin:0;padding:0;background-color:#121212;color:#FFFFF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div class="body-bg" style="background-color:#121212;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#121212;">
     <tr><td align="center" style="padding:0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#0a0a0a;border:1px solid rgba(255,255,243,0.06);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#1a1a1a;border:1px solid rgba(255,255,243,0.06);">
 
         <!-- Spacer top -->
         <tr><td style="height:60px;font-size:0;line-height:0;">&nbsp;</td></tr>
@@ -102,7 +122,7 @@ export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
         <tr><td align="center" style="padding:40px 40px 0;">
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:320px;"><tr>
             <td align="center" style="background-color:#FFFFF3;border-radius:4px;">
-              <a href="${confirmUrl}" target="_blank" style="display:block;padding:18px 32px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:0.15em;color:#0a0a0a;text-decoration:none;font-weight:700;text-align:center;">ENTRA</a>
+              <a href="${confirmUrl}" target="_blank" style="display:block;padding:18px 32px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:0.15em;color:#1a1a1a;text-decoration:none;font-weight:700;text-align:center;">ENTRA</a>
             </td>
           </tr></table>
         </td></tr>

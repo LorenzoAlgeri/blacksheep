@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 type UpdateSpy = ((payload: Record<string, unknown>) => void) & {
   mock: { calls: unknown[][] };
@@ -22,12 +22,23 @@ const { state } = vi.hoisted(() => ({
     /** Email send tracking */
     sendCalls: [] as unknown[],
     sendError: null as unknown,
+    /** One-shot responses served before sendError; an Error is thrown instead. */
+    sendQueue: [] as unknown[],
+    /** Second argument of every emails.send call (where the idempotency key lives). */
+    sendOptions: [] as unknown[],
+    /** Arguments the route handed to renderEventRegistrationEmail. */
+    renderCalls: [] as Array<Record<string, unknown>>,
+    /** Columns each select() asked for, per table. */
+    selectedColumns: [] as Array<{ table: string; columns: string }>,
   },
 }));
 
 vi.mock("@/lib/supabase", () => {
   const subscriberBuilder = {
-    select: vi.fn(() => subscriberBuilder),
+    select: vi.fn((columns: string) => {
+      state.selectedColumns.push({ table: "subscribers", columns });
+      return subscriberBuilder;
+    }),
     eq: vi.fn(() => subscriberBuilder),
     single: vi.fn(() => Promise.resolve(state.subscriberResult)),
     update: vi.fn((payload: Record<string, unknown>) => {
@@ -51,7 +62,10 @@ vi.mock("@/lib/supabase", () => {
   };
 
   const eventBuilder = {
-    select: vi.fn(() => eventBuilder),
+    select: vi.fn((columns: string) => {
+      state.selectedColumns.push({ table: "list_events", columns });
+      return eventBuilder;
+    }),
     eq: vi.fn(() => eventBuilder),
     single: vi.fn(() => {
       const idx = state.eventResultIndex;
@@ -89,16 +103,22 @@ vi.mock("@/lib/supabase", () => {
 vi.mock("@/lib/resend", () => ({
   getResend: () => ({
     emails: {
-      send: vi.fn((args: unknown) => {
+      send: vi.fn((args: unknown, options?: unknown) => {
         state.sendCalls.push(args);
-        return Promise.resolve({ error: state.sendError });
+        state.sendOptions.push(options);
+        const next =
+          state.sendQueue.length > 0 ? state.sendQueue.shift() : { error: state.sendError };
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
       }),
     },
   }),
 }));
 
 vi.mock("@/lib/emails/event-registration", () => ({
-  renderEventRegistrationEmail: vi.fn(() => "<html>event email</html>"),
+  renderEventRegistrationEmail: vi.fn((args: Record<string, unknown>) => {
+    state.renderCalls.push(args);
+    return "<html>event email</html>";
+  }),
 }));
 
 let GET: (req: Request) => Promise<Response>;
@@ -119,6 +139,10 @@ beforeEach(async () => {
   state.intentsDeleteCalled = false;
   state.sendCalls = [];
   state.sendError = null;
+  state.sendQueue = [];
+  state.sendOptions = [];
+  state.renderCalls = [];
+  state.selectedColumns = [];
   const mod = await import("./route");
   GET = mod.GET as unknown as typeof GET;
 });
@@ -245,7 +269,11 @@ describe("GET /api/confirm", () => {
     expect(state.registrationInsertCalls).toHaveLength(1);
     expect(state.sendCalls).toHaveLength(1);
     expect(state.intentsDeleteCalled).toBe(true);
-    expect(locationOf(res)).toContain("/newsletter/confirm?event=true");
+    // The confirm page now also receives the token, so it can offer the
+    // optional phone/Instagram step.
+    expect(locationOf(res)).toContain("/newsletter/confirm?");
+    expect(locationOf(res)).toContain("event=true");
+    expect(locationOf(res)).toContain("token=");
   });
 
   it("skips intents for archived/unpublished events", async () => {
@@ -328,5 +356,158 @@ describe("GET /api/confirm", () => {
     // Subscriber is confirmed; redirect is standard (graceful degradation)
     expect(locationOf(res)).toContain("/newsletter/confirm");
     expect(locationOf(res)).not.toContain("error=");
+  });
+});
+
+describe("GET /api/confirm — event email after double opt-in", () => {
+  const eventId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const rateLimited = { error: { statusCode: 429, name: "rate_limit_exceeded", message: "slow" } };
+  const serverError = { error: { statusCode: 500, name: "internal_server_error", message: "x" } };
+  const invalid = { error: { statusCode: 422, name: "validation_error", message: "bad to" } };
+
+  beforeEach(() => {
+    // Only the retry back-off is faked; everything else keeps real time.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubEnv("QR_SIGNING_SECRET", "test-qr-secret-that-is-long-enough-000");
+    vi.stubEnv("REPLY_TO_EMAIL", "ciao@blacksheep.test");
+    state.subscriberResult = {
+      data: {
+        id: "s1",
+        email: "user@test.com",
+        name: "Mario",
+        status: "pending",
+        token: VALID_TOKEN,
+      },
+      error: null,
+    };
+    state.intentsResult = { data: [{ event_id: eventId }], error: null };
+    state.eventResults = [
+      {
+        data: {
+          id: eventId,
+          slug: "monday-club-night",
+          title: "BLACK SHEEP Night",
+          event_date: "2026-06-01T22:00:00Z",
+          venue: "11 Clubroom",
+          description: "Party night",
+          status: "published",
+          registration_deadline: null,
+        },
+        error: null,
+      },
+    ];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function confirm(): Promise<Response> {
+    const pending = GET(makeReq(VALID_TOKEN));
+    await vi.runAllTimersAsync();
+    return pending;
+  }
+
+  it("puts the door pass link in the email, like the other registration paths", async () => {
+    await confirm();
+
+    expect(state.renderCalls).toHaveLength(1);
+    expect(state.renderCalls[0].passUrl).toBe(
+      `http://localhost:3000/api/events/pass?token=${VALID_TOKEN}&event_slug=monday-club-night`,
+    );
+  });
+
+  it("leaves the pass link out when the signing secret is not configured", async () => {
+    vi.stubEnv("QR_SIGNING_SECRET", "");
+
+    await confirm();
+
+    expect(state.renderCalls[0].passUrl).toBeUndefined();
+  });
+
+  it("greets the subscriber by name and sets the reply-to address", async () => {
+    await confirm();
+
+    expect(state.renderCalls[0].name).toBe("Mario");
+    expect(state.sendCalls[0]).toMatchObject({ replyTo: "ciao@blacksheep.test" });
+  });
+
+  it("asks the database for the columns the email now needs (subscriber name, event slug)", async () => {
+    await confirm();
+
+    const columnsOf = (table: string) =>
+      state.selectedColumns.filter((s) => s.table === table).map((s) => s.columns);
+    expect(columnsOf("subscribers")[0]).toMatch(/\bname\b/);
+    expect(columnsOf("list_events")[0]).toMatch(/\bslug\b/);
+  });
+
+  it("retries a rate-limited send and still reports the event as registered", async () => {
+    state.sendQueue = [rateLimited];
+
+    const res = await confirm();
+
+    expect(state.sendCalls).toHaveLength(2);
+    expect(locationOf(res)).toContain("event=true");
+  });
+
+  it("sends every attempt with the same idempotency key, so a retry cannot duplicate the email", async () => {
+    state.sendQueue = [serverError, serverError];
+
+    await confirm();
+
+    expect(state.sendOptions).toEqual(
+      Array(3).fill({ idempotencyKey: `confirm-event/s1/${eventId}` }),
+    );
+  });
+
+  it("does not retry a validation error from Resend", async () => {
+    state.sendQueue = [invalid];
+
+    await confirm();
+
+    expect(state.sendCalls).toHaveLength(1);
+  });
+
+  it("keeps the registration, cleans the intents and redirects as before when Resend keeps failing", async () => {
+    state.sendQueue = [serverError, serverError, serverError];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await confirm();
+
+    expect(state.sendCalls).toHaveLength(3);
+    expect(state.registrationInsertCalls).toHaveLength(1);
+    expect(state.intentsDeleteCalled).toBe(true);
+    expect(locationOf(res)).toContain("/newsletter/confirm?");
+    expect(locationOf(res)).toContain("event=true");
+  });
+
+  it("logs a definitive failure with attempts and error code, never the full address", async () => {
+    state.sendQueue = [serverError, serverError, serverError];
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await confirm();
+
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    const [message, details] = errorLog.mock.calls[0];
+    expect(message).toContain("[CONFIRM]");
+    expect(details).toMatchObject({ attempts: 3, statusCode: 500, code: "internal_server_error" });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("user@test.com");
+  });
+
+  it("survives a send that throws on every attempt", async () => {
+    state.sendQueue = [
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    ];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await confirm();
+
+    expect(state.sendCalls).toHaveLength(3);
+    expect(state.intentsDeleteCalled).toBe(true);
+    expect(locationOf(res)).toContain("event=true");
   });
 });

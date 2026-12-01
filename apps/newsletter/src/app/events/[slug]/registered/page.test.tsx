@@ -46,3 +46,42 @@ describe("EventRegisteredPage", () => {
     expect(screen.getByText(/spostato/i)).toBeDefined();
   });
 });
+
+describe("EventRegisteredPage — phone gate", () => {
+  async function renderWithParams(params: Record<string, string>) {
+    const jsx = await EventRegisteredPage({ searchParams: Promise.resolve(params) });
+    render(jsx);
+  }
+
+  it("shows the phone field for status=phone_required with token and slug", async () => {
+    await renderWithParams({
+      status: "phone_required",
+      token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      event_slug: "monday-club-night",
+    });
+    expect(screen.getByLabelText(/telefono/i)).toBeDefined();
+  });
+
+  it("falls back to the error copy when token or slug are missing", async () => {
+    await renderWithParams({ status: "phone_required" });
+    expect(screen.getByRole("heading", { name: /QUALCOSA È ANDATO STORTO/i })).toBeDefined();
+  });
+});
+
+describe("EventRegisteredPage — F7", () => {
+  it.each([
+    ["ok", "CI SEI"],
+    ["already", "GIÀ DENTRO"],
+  ])("decodes the %s title once, keeping the exact heading name", async (status, title) => {
+    await renderPage(status);
+    const heading = screen.getByRole("heading", { level: 1, name: title });
+    expect(heading.querySelector(".firma-scramble")).not.toBeNull();
+    expect(heading).toHaveAttribute("translate", "no");
+  });
+
+  it("keeps the other titles plain", async () => {
+    await renderPage("invalid");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.querySelector(".firma-scramble")).toBeNull();
+  });
+});

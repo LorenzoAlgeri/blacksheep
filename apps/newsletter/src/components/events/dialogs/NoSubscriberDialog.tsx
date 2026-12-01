@@ -3,6 +3,10 @@
 import { useId, useState } from "react";
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from "@/components/dialog";
 import type { Gender } from "@/lib/validations";
+import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
+import { basePath } from "@/lib/base-path";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { useShake } from "@/components/firma/public/useShake";
 
 const genderOptions: { value: Gender; label: string }[] = [
   { value: "female", label: "Donna" },
@@ -13,9 +17,18 @@ interface NoSubscriberDialogProps {
   open: boolean;
   email: string;
   onClose: () => void;
-  onSubmit: (email: string, name: string | undefined, gender: Gender) => void;
+  onSubmit: (
+    email: string,
+    name: string | undefined,
+    gender: Gender,
+    /** E.164, required: this dialog also registers the person for an event. */
+    phone: string,
+    instagram: string | undefined,
+  ) => void;
   submitted?: boolean;
   isSubmitting?: boolean;
+  /** Error from the server for the last attempt; everything typed stays. */
+  serverError?: string | null;
 }
 
 export function NoSubscriberDialog({
@@ -25,26 +38,56 @@ export function NoSubscriberDialog({
   onSubmit,
   submitted = false,
   isSubmitting = false,
+  serverError = null,
 }: NoSubscriberDialogProps) {
   const titleId = useId();
   const descId = useId();
   const genderErrorId = useId();
   const consentErrorId = useId();
+  const phoneFieldId = useId();
+  const phoneErrorId = useId();
+  const instagramFieldId = useId();
 
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [contactError, setContactError] = useState<string | null>(null);
   const [selectedGender, setSelectedGender] = useState<Gender | null>(null);
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [touched, setTouched] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   function handleSubmit() {
     setTouched(true);
+    setAttempt((n) => n + 1);
     if (!selectedGender || !consent) return;
-    onSubmit(email, name.trim() || undefined, selectedGender);
+
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      setContactError(
+        phone.trim() ? "Numero di telefono non valido" : "Inserisci il tuo numero per continuare",
+      );
+      return;
+    }
+
+    let normalizedInstagram: string | undefined;
+    if (instagram.trim()) {
+      const handle = normalizeInstagramHandle(instagram);
+      if (!handle) {
+        setContactError("Handle Instagram non valido");
+        return;
+      }
+      normalizedInstagram = handle;
+    }
+
+    setContactError(null);
+    onSubmit(email, name.trim() || undefined, selectedGender, normalizedPhone, normalizedInstagram);
   }
 
   const showGenderError = touched && !selectedGender;
   const showConsentError = touched && !consent;
+  const contactShake = useShake(contactError ? `${attempt}:${contactError}` : null);
 
   if (submitted) {
     return (
@@ -120,6 +163,59 @@ export function NoSubscriberDialog({
             />
           </div>
 
+          {/* Telefono — required: the list lives on WhatsApp the night of the event */}
+          <div>
+            <label
+              htmlFor={phoneFieldId}
+              className="block font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2"
+            >
+              Telefono <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id={phoneFieldId}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="333 123 4567"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setContactError(null);
+              }}
+              aria-invalid={!!contactError}
+              aria-describedby={contactError ? phoneErrorId : undefined}
+              className={`w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors ${contactShake.shakeClass}`}
+              onAnimationEnd={contactShake.onAnimationEnd}
+            />
+            {contactError && (
+              <p id={phoneErrorId} role="alert" className="font-body text-xs text-bs-burgundy mt-2">
+                {contactError}
+              </p>
+            )}
+          </div>
+
+          {/* Instagram — optional */}
+          <div>
+            <label
+              htmlFor={instagramFieldId}
+              className="block font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2"
+            >
+              Instagram <span className="text-bs-cream/30">(opzionale)</span>
+            </label>
+            <input
+              id={instagramFieldId}
+              type="text"
+              autoComplete="off"
+              placeholder="@iltuonome"
+              value={instagram}
+              onChange={(e) => {
+                setInstagram(e.target.value);
+                setContactError(null);
+              }}
+              className="w-full bg-transparent border-b border-bs-cream/15 px-0 py-2 font-body text-sm text-bs-cream placeholder:text-bs-cream/25 focus:outline-none focus:border-bs-cream/40 transition-colors"
+            />
+          </div>
+
           {/* Gender — required */}
           <fieldset aria-describedby={showGenderError ? genderErrorId : undefined}>
             <legend className="font-[family-name:var(--font-brand)] text-[10px] uppercase tracking-[0.3em] text-bs-cream/50 mb-2">
@@ -172,7 +268,7 @@ export function NoSubscriberDialog({
               <span className="font-body text-xs text-bs-cream/70 group-hover:text-bs-cream transition-colors">
                 Accetto la{" "}
                 <a
-                  href="/privacy"
+                  href={`${basePath}/privacy`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline hover:text-bs-cream"
@@ -191,6 +287,12 @@ export function NoSubscriberDialog({
               </p>
             )}
           </div>
+
+          {serverError && (
+            <p role="alert" className="font-body text-xs text-bs-burgundy">
+              {serverError}
+            </p>
+          )}
         </div>
       </DialogContent>
       <DialogFooter>
@@ -201,15 +303,13 @@ export function NoSubscriberDialog({
         >
           ANNULLA
         </button>
-        <button
+        <AsyncButton
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting}
-          aria-busy={isSubmitting}
+          state={isSubmitting ? "pending" : "idle"}
+          labels={{ idle: "ISCRIVITI E ENTRA IN LISTA", pending: "INVIO IN CORSO..." }}
           className="min-h-[44px] px-6 py-3 bg-bs-cream text-[#0a0a0a] font-[family-name:var(--font-brand)] text-xs uppercase tracking-[0.15em] rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? "INVIO IN CORSO..." : "ISCRIVITI E ENTRA IN LISTA"}
-        </button>
+        />
       </DialogFooter>
     </Dialog>
   );

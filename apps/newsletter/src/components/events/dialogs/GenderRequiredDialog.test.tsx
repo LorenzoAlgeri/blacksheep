@@ -92,3 +92,22 @@ describe("GenderRequiredDialog", () => {
     expect(screen.getByRole("group", { name: /Genere/i })).toBeInTheDocument();
   });
 });
+
+describe("GenderRequiredDialog — firma", () => {
+  it("B2: the button says it is working while the call is pending", () => {
+    render(<GenderRequiredDialog open onSubmit={() => {}} onCancel={() => {}} isSubmitting />);
+    expect(screen.getByRole("button", { name: /invio/i })).toBeDisabled();
+  });
+
+  it("shows the server error of the last attempt", () => {
+    render(
+      <GenderRequiredDialog
+        open
+        onSubmit={() => {}}
+        onCancel={() => {}}
+        serverError="Errore interno."
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Errore interno.");
+  });
+});

@@ -3,8 +3,8 @@
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import Image from "next/image";
-import { basePath } from "@/lib/base-path";
+import { AsyncButton } from "@/components/firma/AsyncButton";
+import { LogoDraw } from "@/components/firma/admin/LogoDraw";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -15,6 +15,8 @@ function LoginForm() {
     : "/newsletter/admin";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // B10: the form shakes once on a wrong answer; typed values stay.
+  const [shaking, setShaking] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,18 +34,24 @@ function LoginForm() {
 
       if (result?.error) {
         setError("Credenziali non valide.");
+        setShaking(true);
         setLoading(false);
       } else if (result?.url) {
         window.location.href = result.url;
       }
     } catch {
       setError("Errore di rete. Riprova.");
+      setShaking(true);
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 w-full max-w-[300px]">
+    <form
+      onSubmit={handleSubmit}
+      onAnimationEnd={() => setShaking(false)}
+      className={`flex flex-col gap-3 w-full max-w-[300px] ${shaking ? "firma-shake" : ""}`}
+    >
       <label htmlFor="admin-email" className="sr-only">
         Email
       </label>
@@ -66,14 +74,17 @@ function LoginForm() {
         required
         className="w-full bg-transparent border border-bs-cream/20 rounded-md px-4 py-3 font-body text-bs-cream placeholder:text-bs-cream/30"
       />
-      <button
+      <AsyncButton
         type="submit"
-        disabled={loading}
+        state={loading ? "pending" : "idle"}
+        labels={{ idle: "ACCEDI", pending: "ACCESSO..." }}
         className="w-full bg-bs-cream/10 text-bs-cream font-[family-name:var(--font-brand)] text-lg tracking-wider py-3 rounded-md hover:bg-bs-cream/20 transition-colors disabled:opacity-50 cursor-pointer"
-      >
-        {loading ? "..." : "ACCEDI"}
-      </button>
-      {error && <p className="font-body text-xs text-bs-burgundy text-center">{error}</p>}
+      />
+      {error && (
+        <p role="alert" className="font-body text-xs text-bs-cream text-center">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -81,17 +92,8 @@ function LoginForm() {
 export default function AdminLoginPage() {
   return (
     <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6">
-      <Image
-        src={`${basePath}/bs-logo.svg`}
-        alt="BLACK SHEEP"
-        width={60}
-        height={39}
-        className="mb-8 opacity-20"
-        style={{
-          filter:
-            "brightness(0) saturate(100%) invert(99%) sepia(3%) saturate(200%) hue-rotate(30deg)",
-        }}
-      />
+      {/* F1: the logo draws itself once per session (stroke, then fill). */}
+      <LogoDraw onceKey="admin-login" width={60} height={39} restOpacity={0.2} className="mb-8" />
       <h1 className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream mb-6">
         ADMIN
       </h1>

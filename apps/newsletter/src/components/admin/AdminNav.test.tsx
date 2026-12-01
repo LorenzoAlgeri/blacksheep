@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { AdminNav } from "./AdminNav";
 
 const mockSignOut = vi.fn();
@@ -62,6 +62,29 @@ describe("AdminNav", () => {
     fireEvent.click(hamburger);
     const esciButtons = screen.getAllByRole("button", { name: /esci dall'area amministratore/i });
     expect(esciButtons.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("B3: desktop nav marks the current section, also on nested pages", () => {
+    mockPathname.mockReturnValue("/admin/events/123/registrations");
+    render(<AdminNav />);
+    const nav = screen.getByRole("navigation", { name: "Sezioni admin" });
+    const eventi = within(nav).getByRole("link", { name: "Eventi" });
+    expect(eventi).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Iscritti" })).not.toHaveAttribute("aria-current");
+    // The sliding indicator sits in the active link only.
+    expect(eventi.querySelector("[data-tab-indicator]")).not.toBeNull();
+  });
+
+  it("mobile menu opens with its short animation and Esc closes it, focus back on the button", () => {
+    render(<AdminNav />);
+    const hamburger = screen.getByRole("button", { name: /apri menu/i });
+    expect(hamburger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(hamburger);
+    const menu = screen.getByRole("navigation", { name: "Menu admin" });
+    expect(menu).toHaveClass("firma-admin-menu");
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /apri menu/i })).toHaveFocus();
   });
 
   it("calls signOut from mobile Esci button", () => {

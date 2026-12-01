@@ -290,6 +290,41 @@ body:has(.admin-layout) .hero-blur {
   pointer-events: none;
 }
 
+/* Landing hero: the veil is sized by content instead of by the viewport.
+ * .hero-shell spans the full page width (the inner .page-column is capped at
+ * 480px and clips horizontally, so the veil cannot live inside it) and is
+ * exactly as tall as the hero, however many fields the form grows to.
+ * Where this shell exists, the viewport-sized .hero-blur from the layout is
+ * redundant and would cut a hard edge across the content. */
+.hero-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* z-index: 2 — DO NOT RAISE.
+ *
+ * backdrop-filter blurs everything painted below this element, so the veil has
+ * to stay under the mascot (z-index 3, set in components/mascot/V0Img.tsx,
+ * which holds the full stacking contract). When both sat at 2, DOM order broke
+ * the tie in the veil's favour and the mascot rendered blurred and darkened —
+ * reported 2026-09-20. Anything that must be seen sharply belongs above 2. */
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+body:has(.hero-shell) .hero-blur {
+  display: none;
+}
+
 .content-zoom {
 }
 

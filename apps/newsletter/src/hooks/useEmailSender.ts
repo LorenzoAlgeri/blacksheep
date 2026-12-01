@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { basePath } from "@/lib/base-path";
+import { jobStore } from "@/components/firma/job-store";
+
+const SEND_JOB = "newsletter-send";
 
 const FIXED_TEST_EMAIL = "the.blacksheep.night@gmail.com";
 
@@ -12,6 +15,10 @@ export function useEmailSender() {
   const [scheduleTime, setScheduleTime] = useState("18:00");
   const [deliveryTarget, setDeliveryTarget] = useState<"all" | "fixed" | "custom">("all");
   const [customTargetEmail, setCustomTargetEmail] = useState("");
+  /** Firma F3: the last successful send to everyone (drives the paper plane and the toast). */
+  const [lastSend, setLastSend] = useState<{ id: number; sent: number; total: number } | null>(
+    null,
+  );
 
   const resolvedSingleTargetEmail =
     deliveryTarget === "fixed"
@@ -62,7 +69,13 @@ export function useEmailSender() {
   }, []);
 
   const handleSend = useCallback(
-    async (subject: string, html: string, onSuccess: () => void) => {
+    async (
+      subject: string,
+      html: string,
+      onSuccess: () => void,
+      /** `confirmed`: the user already confirmed with the hold-to-send gesture (F2). */
+      options: { confirmed?: boolean } = {},
+    ) => {
       if (!subject.trim()) return;
 
       if (deliveryTarget === "custom" && !isCustomTargetEmailValid) {
@@ -75,11 +88,17 @@ export function useEmailSender() {
           ? `Stai per inviare la newsletter "${subject}" a ${subscriberCount ?? "tutti gli"} iscritti confermati. Confermi?`
           : `Stai per inviare la newsletter "${subject}" solo a ${resolvedSingleTargetEmail}. Confermi?`;
 
-      const confirmed = window.confirm(confirmationMessage);
+      const confirmed = options.confirmed === true || window.confirm(confirmationMessage);
       if (!confirmed) return;
 
       setSending(true);
       setResult(null);
+      setLastSend(null);
+      jobStore.start({
+        id: SEND_JOB,
+        label: "Invio newsletter",
+        detail: deliveryTarget === "all" ? "in corso" : "invio di prova",
+      });
 
       const payload = {
         subject,
@@ -98,8 +117,10 @@ export function useEmailSender() {
 
         if (!res.ok) {
           setResult(`Errore: ${data.error}`);
+          jobStore.finish(SEND_JOB, { status: "error", detail: "errore" });
         } else if (payload.deliveryMode === "single") {
           setResult(`Inviata a ${resolvedSingleTargetEmail}.`);
+          jobStore.finish(SEND_JOB, { status: "done", detail: "prova inviata" });
           onSuccess();
         } else {
           const { sent, total, status } = data as {
@@ -107,6 +128,11 @@ export function useEmailSender() {
             total: number;
             status?: "complete" | "partial";
           };
+          jobStore.finish(SEND_JOB, {
+            status: status === "partial" ? "error" : "done",
+            detail: `${sent}/${total}`,
+          });
+          if (status !== "partial") setLastSend({ id: Date.now(), sent, total });
           if (status === "partial") {
             const missing = Math.max(0, total - sent);
             setResult(
@@ -119,6 +145,7 @@ export function useEmailSender() {
         }
       } catch {
         setResult("Errore di rete.");
+        jobStore.finish(SEND_JOB, { status: "error", detail: "errore di rete" });
       } finally {
         setSending(false);
       }
@@ -169,6 +196,7 @@ export function useEmailSender() {
   return {
     sending,
     result,
+    lastSend,
     setResult,
     clearResult,
     flashResult,

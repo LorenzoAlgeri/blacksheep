@@ -130,7 +130,8 @@ describe("EventRegistrationFlow", () => {
       ).toBeInTheDocument();
     });
 
-    // Fill out the inline form
+    // Fill out the inline form — the phone is required since Fase 0
+    await userEvent.type(screen.getByLabelText(/Telefono/i), "333 123 4567");
     fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
@@ -153,5 +154,165 @@ describe("EventRegistrationFlow", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /SCRIVICI/i })).toBeInTheDocument();
     });
+  });
+});
+
+describe("EventRegistrationFlow — phone gate", () => {
+  it("shows PhoneRequiredDialog on 'phone_required' response", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ status: "phone_required" }));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument();
+    });
+  });
+
+  it("completes the registration once the phone is supplied", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => {
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+      expect(body.phone).toBe("+393331234567");
+    });
+  });
+
+  // Legacy subscriber with neither gender nor phone on file: one pass through the form,
+  // two follow-up questions, no dead end in between.
+  it("walks gender -> phone -> success for a subscriber missing both", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Donna/i })).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    // The gender answer is followed by the phone dialog, not by an error.
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+    expect(screen.queryByText(/Risposta non riconosciuta/i)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /CI SEI/i })).toBeInTheDocument();
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const genderBody = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(genderBody).toMatchObject({ email: "user@example.com", gender: "female" });
+    const phoneBody = JSON.parse(mockFetch.mock.calls[2][1].body as string);
+    expect(phoneBody).toMatchObject({ email: "user@example.com", phone: "+393331234567" });
+  });
+});
+
+// Roadmap: "Il form evento riappare vuoto dopo ogni errore". A failed or
+// pending follow-up step used to fall through to the empty email form, so
+// everything typed in the second dialog was lost.
+describe("EventRegistrationFlow — data survives errors", () => {
+  it("keeps the subscribe dialog and what was typed when the call fails", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "no_subscriber" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /ISCRIVITI E ENTRA IN LISTA/i }),
+      ).toBeInTheDocument(),
+    );
+
+    await userEvent.type(screen.getByLabelText(/^Nome/i), "Mario");
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /ISCRIVITI E ENTRA IN LISTA/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(
+      screen.getByRole("heading", { name: /ISCRIVITI E ENTRA IN LISTA/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Nome/i)).toHaveValue("Mario");
+    expect(screen.getByLabelText(/telefono/i)).toHaveValue("333 123 4567");
+  });
+
+  it("keeps the phone dialog and the number on error, and the retry goes through", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false))
+      .mockResolvedValueOnce(
+        makeResponse({
+          status: "registered",
+          eventTitle: "Test Night",
+          eventDate: "2026-05-09T22:00:00Z",
+        }),
+      );
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByLabelText(/telefono/i)).toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText(/telefono/i), "333 123 4567");
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByLabelText(/telefono/i)).toHaveValue("333 123 4567");
+
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /CI SEI/i })).toBeInTheDocument(),
+    );
+    const retryBody = JSON.parse(mockFetch.mock.calls[2][1].body as string);
+    expect(retryBody).toMatchObject({ email: "user@example.com", phone: "+393331234567" });
+  });
+
+  it("keeps the gender dialog on error", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Donna/i })).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("radio", { name: /Donna/i }));
+    fireEvent.click(screen.getByRole("button", { name: /continua/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByRole("radio", { name: /Donna/i })).toBeChecked();
+  });
+
+  it("keeps the email form filled after a server error", async () => {
+    mockFetch.mockResolvedValueOnce(makeResponse({ error: "Errore interno." }, false));
+    render(<EventRegistrationFlow event={mockEvent} onClose={() => {}} />);
+    await fillAndSubmitForm();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Errore interno."));
+    expect(screen.getByLabelText(/^Email$/i)).toHaveValue("user@example.com");
+    expect(screen.getByLabelText(/Conferma email/i)).toHaveValue("user@example.com");
   });
 });

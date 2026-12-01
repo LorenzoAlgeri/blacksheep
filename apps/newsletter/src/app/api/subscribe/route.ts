@@ -5,6 +5,7 @@ import { getResend } from "@/lib/resend";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
 import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { optInRestartFields } from "@/lib/opt-in";
 
 export async function POST(request: NextRequest) {
   const supabase = getSupabase();
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const { name, gender } = parsed.data;
+  const { name, gender, phone, instagram } = parsed.data;
 
   // GDPR: capture consent metadata for audit trail
   const subscribedIp = ip;
@@ -76,7 +77,14 @@ export async function POST(request: NextRequest) {
     return Response.json({ success: true });
   }
 
-  // Insert or update subscriber (for new or unsubscribed users)
+  // Only send the optional contact fields that were actually provided: an
+  // upsert with `phone: undefined` would wipe a number collected at an event.
+  const contactFields: Record<string, string> = {};
+  if (phone) contactFields.phone = phone;
+  if (instagram) contactFields.instagram_handle = instagram;
+
+  // Insert or update subscriber (for new, unsubscribed or expired users). A fresh
+  // confirmation email is a new opt-in, so the sunset/follow-up cycle restarts.
   const { data: subscriber, error: dbError } = await supabase
     .from("subscribers")
     .upsert(
@@ -84,7 +92,9 @@ export async function POST(request: NextRequest) {
         email,
         name,
         gender,
+        ...contactFields,
         status: "pending",
+        ...optInRestartFields(),
         subscribed_ip: subscribedIp,
         subscribed_user_agent: subscribedUserAgent,
         consent_version: consentVersion,

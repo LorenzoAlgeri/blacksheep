@@ -1,0 +1,398 @@
+/* Firma di prodotto — stili dell'area public. Solo variabili --bs-*, curva --bs-ease-out,
+   movimento ridotto gestito in fondo al file. */
+
+/* ---------- G2 Stickers ---------- */
+.bs-sticker {
+  display: inline-block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--bs-black) 55%, transparent));
+}
+.bs-sticker--every-monday {
+  transform: rotate(-4deg);
+}
+.bs-sticker--in-list {
+  transform: rotate(3deg);
+}
+
+/* ---------- F6 Pass as a ticket (+ F17 veil) ---------- */
+.bs-ticket-stage {
+  display: flex;
+  justify-content: center;
+  perspective: 900px;
+}
+.bs-ticket {
+  --bs-tilt-x: 0deg;
+  --bs-tilt-y: 0deg;
+  --bs-sheen-x: 50%;
+  --bs-sheen-y: 30%;
+  --bs-ticket-stub: 64px;
+  position: relative;
+  width: min(100%, 260px);
+  color: var(--bs-cream);
+  background: var(--bs-navy);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--bs-gold) 35%, transparent),
+    0 18px 40px color-mix(in srgb, var(--bs-black) 60%, transparent);
+  transform: rotateX(var(--bs-tilt-x)) rotateY(var(--bs-tilt-y));
+  transition: transform var(--bs-duration-base) var(--bs-ease-out);
+  touch-action: pan-y;
+  /* Perforation: two half-circle notches on the tear line. */
+  -webkit-mask:
+    radial-gradient(
+        circle 10px at 0 calc(100% - var(--bs-ticket-stub)),
+        transparent 96%,
+        black 100%
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle 10px at 100% calc(100% - var(--bs-ticket-stub)),
+        transparent 96%,
+        black 100%
+      )
+      right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(
+        circle 10px at 0 calc(100% - var(--bs-ticket-stub)),
+        transparent 96%,
+        black 100%
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle 10px at 100% calc(100% - var(--bs-ticket-stub)),
+        transparent 96%,
+        black 100%
+      )
+      right / 51% 100% no-repeat;
+}
+.bs-ticket[data-tilting="true"] {
+  transition-duration: var(--bs-duration-instant);
+}
+/* Gold sheen: under the QR (the QR card is opaque), never over it. */
+.bs-ticket__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--bs-sheen-x) var(--bs-sheen-y),
+    color-mix(in srgb, var(--bs-gold) 55%, transparent),
+    transparent 60%
+  );
+  opacity: 0.35;
+  transition: opacity var(--bs-duration-quick) var(--bs-ease-out);
+}
+.bs-ticket[data-tilting="true"] .bs-ticket__sheen {
+  opacity: 0.8;
+}
+.bs-ticket__head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 14px 8px;
+}
+.bs-ticket__brand {
+  font-family: var(--font-brand);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--bs-cream) 65%, transparent);
+}
+.bs-ticket__qr-wrap {
+  position: relative;
+  z-index: 1;
+  margin: 4px 22px 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bs-cream);
+}
+.bs-ticket__qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bs-ticket__qr-light {
+  fill: var(--bs-cream);
+}
+.bs-ticket__qr-dark {
+  fill: var(--bs-navy);
+}
+.bs-ticket__perf {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: var(--bs-ticket-stub);
+  border-top: 2px dashed color-mix(in srgb, var(--bs-cream) 22%, transparent);
+}
+.bs-ticket__stub {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--bs-ticket-stub);
+  margin-top: 18px;
+}
+
+/* F17: the night's details dissolve and leave the QR. Pure CSS, so it plays
+   without JS too; the QR underneath is crisp from the first frame and readable
+   well before the end (ease-out: most of the fade happens early). */
+.bs-ticket__veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  border-radius: inherit;
+  background: var(--bs-navy);
+  color: var(--bs-cream);
+  pointer-events: none;
+  animation: bs-pass-veil 700ms var(--bs-ease-out) 250ms both;
+}
+.bs-ticket__veil[data-skip="true"] {
+  display: none;
+}
+.bs-ticket__veil-day {
+  font-family: var(--font-brand);
+  font-size: 64px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+.bs-ticket__veil-month {
+  margin-top: 6px;
+  font-family: var(--font-brand);
+  font-size: 12px;
+  letter-spacing: 0.4em;
+  color: var(--bs-gold);
+}
+@keyframes bs-pass-veil {
+  to {
+    opacity: 0;
+    filter: blur(10px);
+    transform: scale(1.06);
+    visibility: hidden;
+  }
+}
+
+/* ---------- F8 Sheep rain on /confirm ---------- */
+.bs-sheep-rain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bs-sheep-rain__piece {
+  position: absolute;
+  top: -40px;
+  left: var(--x);
+  animation: bs-sheep-fall var(--fall) var(--bs-ease-out) var(--delay) both;
+}
+.bs-sheep-rain__cut {
+  fill: var(--bs-cream);
+  stroke: var(--bs-cream);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.bs-sheep-rain__face {
+  fill: var(--bs-black);
+}
+.bs-sheep-rain__piece--cream .bs-sheep-rain__wool {
+  fill: var(--bs-cream);
+  stroke: color-mix(in srgb, var(--bs-black) 25%, transparent);
+  stroke-width: 0.6;
+}
+.bs-sheep-rain__piece--gold .bs-sheep-rain__wool {
+  fill: var(--bs-gold);
+}
+.bs-sheep-rain__piece--burgundy .bs-sheep-rain__wool {
+  fill: var(--bs-burgundy);
+}
+.bs-sheep-rain__piece--black .bs-sheep-rain__wool {
+  fill: var(--bs-black);
+}
+@keyframes bs-sheep-fall {
+  from {
+    transform: translate(0, 0) rotate(0deg) scale(var(--scale));
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--drift), 110vh) rotate(var(--spin)) scale(var(--scale));
+    opacity: 0;
+  }
+}
+
+/* ---------- F15 Unsubscribe line that crumbles ---------- */
+.bs-unsub-stage {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  margin-bottom: 1.25rem;
+}
+.bs-unsub-stage > * {
+  grid-area: 1 / 1;
+}
+.bs-dissolve {
+  position: relative;
+}
+.bs-dissolve__text {
+  display: inline-block;
+  font-family: var(--font-brand);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--bs-cream) 75%, transparent);
+  white-space: nowrap;
+}
+.bs-dissolve__canvas {
+  position: absolute;
+  left: -40px;
+  top: -40px;
+  pointer-events: none;
+}
+.bs-dissolve[data-state="particles"] .bs-dissolve__text {
+  visibility: hidden;
+}
+.bs-dissolve[data-state="fade"] .bs-dissolve__text {
+  opacity: 0;
+  transition: opacity 700ms var(--bs-ease-out);
+}
+.bs-dissolve[data-state="gone"] {
+  visibility: hidden;
+}
+/* The envelope arrives once the line has gone. */
+.bs-unsub-illu {
+  opacity: 0;
+  transition: opacity var(--bs-duration-base) var(--bs-ease-out);
+}
+.bs-dissolve[data-state="gone"] + .bs-unsub-illu,
+.bs-unsub-illu:only-child {
+  opacity: 1;
+}
+/* The message and the way back follow the dissolve (CSS only: visible without JS). */
+.bs-unsub-after {
+  animation: firma-blur-in var(--bs-duration-base) var(--bs-ease-out) 700ms both;
+}
+
+/* ---------- F14 Card date → dialog header ---------- */
+[data-vt-source="true"],
+.bs-dialog-date {
+  view-transition-name: bs-event-date;
+}
+::view-transition-group(bs-event-date) {
+  animation-duration: 450ms;
+  animation-timing-function: var(--bs-ease-out);
+}
+.bs-dialog-date {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1.5rem 1.5rem 0;
+  color: var(--bs-cream);
+}
+.bs-dialog-date__day {
+  font-family: var(--font-brand);
+  font-size: 3rem;
+  line-height: 0.85;
+  letter-spacing: -0.06em;
+}
+.bs-dialog-date__meta {
+  font-family: var(--font-brand);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--bs-cream) 60%, transparent);
+}
+
+/* ---------- F20 Countdown (no blinking, digits roll) ---------- */
+.bs-countdown {
+  font-family: var(--font-brand);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--bs-gold);
+}
+
+/* ---------- F16 Bell takes the badge ---------- */
+.bs-bell {
+  position: relative;
+  display: inline-flex;
+}
+.bs-bell__badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--bs-gold);
+}
+/* The one place --bs-ease-spring is allowed: the badge "pop". */
+.bs-bell[data-pop="true"] .bs-bell__badge {
+  animation: bs-badge-pop var(--bs-duration-slow) var(--bs-ease-spring) both;
+}
+.bs-bell[data-pop="true"] svg {
+  transform-origin: 50% 10%;
+  animation: bs-bell-ring var(--bs-duration-slow) var(--bs-ease-out) 1;
+}
+@keyframes bs-badge-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes bs-bell-ring {
+  20% {
+    transform: rotate(14deg);
+  }
+  45% {
+    transform: rotate(-10deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+
+/* ---------- B15 Profile fields confirmed one at a time ---------- */
+.bs-confirm-row {
+  animation: bs-row-confirm var(--bs-duration-quick) var(--bs-ease-out)
+    calc(var(--row-i, 0) * 200ms) both;
+}
+.bs-confirm-row__check {
+  color: var(--bs-green);
+}
+@keyframes bs-row-confirm {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- Reduced motion: only the state change remains ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .bs-ticket {
+    transform: none !important;
+    transition: none;
+  }
+  .bs-ticket__veil,
+  .bs-sheep-rain {
+    display: none;
+  }
+  .bs-dissolve[data-state="fade"] .bs-dissolve__text,
+  .bs-unsub-illu {
+    transition: opacity var(--bs-duration-quick) linear;
+  }
+  .bs-unsub-after,
+  .bs-confirm-row,
+  .bs-bell[data-pop="true"] .bs-bell__badge,
+  .bs-bell[data-pop="true"] svg {
+    animation: none;
+  }
+  ::view-transition-group(bs-event-date) {
+    animation: none;
+  }
+}
