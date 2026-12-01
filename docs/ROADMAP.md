@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-12-01 (firma di prodotto implementata nel ramo `feat/firma-pixlpin`, PR #19 verso `feat/blacksheep-list`, da rivedere e mettere in produzione; chiuso anche il form evento che si svuotava dopo un errore. Prima: 2026-10-06, fix urgenti dalla diagnosi del 05/10).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -121,9 +121,10 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       al 2026-10-05, query di Lorenzo). Dopo la scelta del genere il server chiedeva il telefono e
       il client rispondeva "Risposta non riconosciuta.": si doveva ricominciare da capo. Ora passa
       al dialog del telefono. Nato con il telefono obbligatorio del 2026-09-20.
-- [ ] Il form evento riappare vuoto dopo ogni errore (`EventRegistrationFlow.tsx`: lo stato
+- [x] Il form evento riappare vuoto dopo ogni errore (`EventRegistrationFlow.tsx`: lo stato
       `submitting`/`error` smonta il dialog e si riscrivono i dati). Tocca la UI: da decidere con
-      Lorenzo.
+      Lorenzo. — consegnato in PR #19 (`feat/firma-pixlpin`), 2026-12-01, elemento B10 della firma:
+      i dialog del secondo passo restano aperti con l'errore del server. Non ancora in produzione.
 
 - [x] **Newsletter programmate: raggiungevano al massimo 1000 iscritti** (`cron/send-scheduled`,
       con 2.668 confermati). Lo stesso difetto era gia' stato risolto per invio manuale, lista alla
@@ -242,10 +243,10 @@ quattro ondate, riferimenti reali di pixlpin.com, skill `pixlpin-firma`. Si lavo
 `feat/firma-pixlpin` (worktree `../blacksheep-wt/firma-pixlpin`), PR verso `feat/blacksheep-list`.
 Intro della mascotte ed entrata dell'hero restano come sono: la firma non li tocca.
 
-- [ ] Ondata 1 — Base (B1-B15) con icone G1 e illustrazioni G3, sigillo F5 alla porta
-- [ ] Ondata 2 — Firma (F1-F17)
-- [ ] Ondata 3 — Grafica (G2, G4, G5; G6 resta negli spot)
-- [ ] Ondata 4 — Elementi legati alle fasi successive e al sito, dove i dati di oggi lo permettono
+- [x] Ondata 1 — Base (B1-B15) con icone G1 e illustrazioni G3, sigillo F5 alla porta — PR #19, 2026-12-01 (B5 in parte)
+- [x] Ondata 2 — Firma (F1-F17) — PR #19, 2026-12-01 (F4, F13, F15 in parte)
+- [x] Ondata 3 — Grafica (G2, G4, G5; G6 resta negli spot) — PR #19, 2026-12-01 (G5 solo nell'app: `spots/` fuori perimetro)
+- [x] Ondata 4 — Elementi legati alle fasi successive e al sito, dove i dati di oggi lo permettono — PR #19, 2026-12-01: F18 fatto, B16 e F20 in parte; F19, F21, G6 e G7 restano fuori (servono Fase 2, Fase 5, `spots/` e un design del sito approvato)
 - [ ] Deploy in produzione (lo fa Lorenzo dopo la revisione della PR)
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)

@@ -1,6 +1,6 @@
 # Stato di BLACK SHEEP
 
-Aggiornato al 2026-11-26. Fonti: `docs/ROADMAP.md` (2026-10-06), `docs/DEPLOY-PENDING.md` (2026-10-06), `CLAUDE.md`, `_INDEX.md`, `package.json` (radice, newsletter, website, spots), `apps/newsletter/vercel.json`, `scripts/deploy-prod.ps1`, `.claude/launch.json`, `.claude/hooks/roadmap-reminder.sh`, `.github/workflows/ci.yml`, elenco delle migrazioni, e i comandi `git log`, `git status`, `git branch`, `git worktree list`, `git remote -v`. Nessun `.env` è stato aperto.
+Aggiornato al 2026-12-01 (firma di prodotto nel ramo `feat/firma-pixlpin`, PR #19, non ancora in produzione). Stato precedente del 2026-11-26. Fonti: `docs/ROADMAP.md` (2026-10-06), `docs/DEPLOY-PENDING.md` (2026-10-06), `CLAUDE.md`, `_INDEX.md`, `package.json` (radice, newsletter, website, spots), `apps/newsletter/vercel.json`, `scripts/deploy-prod.ps1`, `.claude/launch.json`, `.claude/hooks/roadmap-reminder.sh`, `.github/workflows/ci.yml`, elenco delle migrazioni, e i comandi `git log`, `git status`, `git branch`, `git worktree list`, `git remote -v`. Nessun `.env` è stato aperto.
 
 ## In una frase
 
@@ -15,6 +15,15 @@ Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): 
 - [Probabile] Il sito `apps/website` esiste con test e e2e. Lo stato in produzione non è documentato: la roadmap parla solo della newsletter. Vedi "Cosa è aperto".
 - [Certo] `spots/` contiene un progetto Remotion con tutorial 3D da 45, 30 e 7 secondi e due spot da 30 secondi; la cronologia è in `spots/PROGRESS-V2.md`.
 
+## Firma di prodotto (2026-12-01)
+
+- [Certo] Le quattro ondate di `docs/design/2026-11-30-firma/FIRMA.md` sono nel ramo `feat/firma-pixlpin`, PR #19 verso `feat/blacksheep-list`: 33 elementi fatti, 7 in parte, 4 fuori perimetro (F19, F21, G6, G7). Esito per elemento in fondo a `FIRMA.md`.
+- [Certo] Dipendenza nuova: `motion` in `apps/newsletter`. Nessuna migrazione, nessuna variabile d'ambiente, nessun cambio a `vercel.json`, NextAuth o cron.
+- [Certo] Build, typecheck e lint passano alla radice del worktree il 2026-12-01 (lint della newsletter: 0 errori, 17 avvisi).
+- [Certo] La suite di test non ha un risultato valido: il 2026-12-01 il PC aveva meno di 1 GB di memoria libera per le altre sessioni aperte, e Vitest non riusciva ad avviare i processi dei test (49 file su 124 eseguiti, 31 test falliti, 24 per tempo scaduto). Da rilanciare a macchina libera prima del merge, comando nella PR.
+- [Certo] Chiuso nel ramo il task del form evento che si svuotava dopo un errore (elemento B10).
+- Il deploy lo fa Lorenzo dopo la revisione della PR: merge, `npm ci`, `scripts/deploy-prod.ps1`.
+
 ## Cosa è aperto
 
 Dalla roadmap del 2026-10-06 (checkbox non spuntate):
@@ -22,7 +31,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 - Prova sul campo dello scanner con due telefoni, anche in modalità aereo. Il fix del doppio scan è provato solo in test con camera finta.
 - Controlli in produzione mai fatti: prima esecuzione dei cron `send-scheduled`, `send-followups`, `expire-pending`; header `Permissions-Policy: camera=(self)` sulla pagina scan da Chrome su Android; impostare la regione Dublino nel dashboard Vercel.
 - `docs/DEPLOY-PENDING.md`: la migrazione `20260831000000_subscriber_sunset_status.sql` è ancora non spuntata, e non è provata dalle query di verifica. Se manca, `expire-pending` fallisce a ogni scrittura.
-- Pass sulla pagina di conferma da link email e sulla schermata "già in lista"; form evento che si svuota dopo un errore; bottone "ISCRIVITI" che promette un'email che nessun codice invia; "già registrato" che non rimanda il pass.
+- Pass sulla pagina di conferma da link email e sulla schermata "già in lista"; form evento che si svuota dopo un errore (risolto nel ramo `feat/firma-pixlpin`, PR #19, non ancora in produzione); bottone "ISCRIVITI" che promette un'email che nessun codice invia; "già registrato" che non rimanda il pass.
 - Cron `send-scheduled`: il claim `sent = true` avviene prima di leggere gli iscritti.
 - Fasi 2-5 non iniziate (segmentazione, drop, automazioni AI, galleria foto). Fase 6 (multi-tenancy) bloccata finché non ci sono 10 conversazioni di validazione prezzo.
 - Domande ai soci in `docs/DOMANDE-PER-IL-TEAM.md` (aggiornato al 2026-08-31), sezione risposte vuota.
