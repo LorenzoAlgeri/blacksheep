@@ -9,6 +9,8 @@ interface AlreadyRegisteredDialogProps {
   onClose: () => void;
   eventTitle: string;
   eventDate: string | Date;
+  /** True when the API has just sent the pass again to the registered address. */
+  passEmailSent?: boolean;
 }
 
 /**
@@ -23,6 +25,7 @@ export function AlreadyRegisteredDialog({
   onClose,
   eventTitle,
   eventDate,
+  passEmailSent = false,
 }: AlreadyRegisteredDialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -36,6 +39,13 @@ export function AlreadyRegisteredDialog({
           Sei già iscritto alla lista di <strong className="text-bs-cream">{eventTitle}</strong>
           {formatted ? <> il {formatted}</> : null}.
         </p>
+        {passEmailSent ? (
+          <p className="mb-4 text-xs text-bs-cream/60">
+            Ti abbiamo mandato il pass via email. Può volerci qualche minuto: controlla anche{" "}
+            <strong className="text-bs-cream/70">Spam</strong> e{" "}
+            <strong className="text-bs-cream/70">Promozioni</strong>.
+          </p>
+        ) : null}
         <p className="text-xs text-bs-cream/60">Ci vediamo lì.</p>
       </DialogContent>
       <DialogFooter>

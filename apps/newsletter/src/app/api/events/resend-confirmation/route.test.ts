@@ -13,6 +13,8 @@ const { state } = vi.hoisted(() => ({
     subscriberResponse: { data: null as unknown },
     siteConfigResponse: { data: null as unknown },
     sendResponse: { error: null as unknown },
+    /** One-shot responses served before sendResponse. */
+    sendQueue: [] as { error: unknown }[],
     updateResponse: { error: null as unknown },
     sendCalls: [] as unknown[],
     /** Every subscribers.update(): payload plus the .eq() filters chained on it. */
@@ -57,7 +59,7 @@ vi.mock("@/lib/resend", () => ({
       send: vi.fn((args: unknown) => {
         state.sendCalls.push(args);
         state.callOrder.push("send");
-        return Promise.resolve(state.sendResponse);
+        return Promise.resolve(state.sendQueue.shift() ?? state.sendResponse);
       }),
     },
   }),
@@ -72,6 +74,7 @@ beforeEach(async () => {
   state.subscriberResponse = { data: null };
   state.siteConfigResponse = { data: null };
   state.sendResponse = { error: null };
+  state.sendQueue = [];
   state.updateResponse = { error: null };
   state.sendCalls = [];
   state.updates = [];
@@ -100,6 +103,16 @@ describe("POST /api/events/resend-confirmation", () => {
     const res = await POST(makeRequest({ email: "pending-1@test.com" }, "10.0.0.1"));
     expect(res.status).toBe(200);
     expect(state.sendCalls).toHaveLength(1);
+  });
+
+  it("retries a rate-limited send instead of telling the person it failed", async () => {
+    state.subscriberResponse = {
+      data: { id: "x", name: "Mario", status: "pending", token: "t-pending" },
+    };
+    state.sendQueue = [{ error: { statusCode: 429, name: "rate_limit_exceeded" } }];
+    const res = await POST(makeRequest({ email: "pending-429@test.com" }, "10.0.0.91"));
+    expect(res.status).toBe(200);
+    expect(state.sendCalls).toHaveLength(2);
   });
 
   it("returns 200 silent (no email) for confirmed subscriber", async () => {

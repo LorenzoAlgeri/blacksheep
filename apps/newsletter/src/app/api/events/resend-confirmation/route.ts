@@ -1,11 +1,10 @@
 import { NextRequest } from "next/server";
 import { resendConfirmationSchema } from "@/lib/validations";
 import { getSupabase } from "@/lib/supabase";
-import { getResend } from "@/lib/resend";
 import { rateLimitResendConfirmEmail, rateLimitResendConfirmIp } from "@/lib/rate-limit";
 import { isAllowedOrigin } from "@/lib/origin-check";
 import { getClientIp } from "@/lib/client-ip";
-import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { sendConfirmationEmail } from "@/lib/confirmation-mailer";
 import { optInRestartFields } from "@/lib/opt-in";
 
 /**
@@ -67,44 +66,16 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: true });
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const confirmUrl = `${siteUrl}/api/confirm?token=${subscriber.token}`;
-  const unsubscribeUrl = `${siteUrl}/api/unsubscribe?token=${subscriber.token}`;
-
-  // Reuse site_config for tagline/venue (matches /api/subscribe pattern)
-  let tagline = "EVERY MONDAY";
-  let venue = "11 Clubroom · Corso Como · Milano";
-  try {
-    const { data: cfg } = await supabase
-      .from("site_config")
-      .select("tagline, venue")
-      .eq("id", "main")
-      .single();
-    if (cfg) {
-      tagline = cfg.tagline;
-      venue = cfg.venue;
-    }
-  } catch {
-    // fallback to defaults
-  }
-
-  const { error: emailError } = await getResend().emails.send({
-    from: process.env.RESEND_FROM_EMAIL ?? "BLACK SHEEP <noreply@blacksheep.community>",
-    replyTo: process.env.REPLY_TO_EMAIL ?? undefined,
-    to: email,
-    subject: "Conferma la tua iscrizione — BLACK SHEEP",
-    html: renderConfirmationEmail({
-      name: subscriber.name ?? undefined,
-      confirmUrl,
-      unsubscribeUrl,
-      tagline,
-      venue,
-      siteUrl,
-    }),
+  // A key per request: whoever presses "Reinvia" gets a new email, only the
+  // retries of that one request share the key.
+  const sent = await sendConfirmationEmail({
+    supabase,
+    subscriber: { id: subscriber.id, email, name: subscriber.name, token: subscriber.token },
+    idempotencyKey: `confirm/${crypto.randomUUID()}`,
+    logTag: "RESEND_CONFIRM",
   });
 
-  if (emailError) {
-    console.error("[RESEND_CONFIRM] Resend error:", emailError);
+  if (!sent) {
     return Response.json({ error: "Errore nell'invio dell'email." }, { status: 500 });
   }
 

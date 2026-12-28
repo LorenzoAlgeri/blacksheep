@@ -85,6 +85,7 @@ export function EventRegistrationFlow({ event, onClose }: EventRegistrationFlowP
         onClose={handleClose}
         eventTitle={state.eventTitle}
         eventDate={state.eventDate}
+        passEmailSent={state.passEmailSent}
       />
     );
   }

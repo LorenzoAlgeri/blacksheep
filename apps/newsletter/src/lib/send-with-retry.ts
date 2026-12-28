@@ -30,6 +30,26 @@ const DEFAULT_DELAYS_MS: readonly number[] = [300, 900];
 // A 429 that waiting cannot fix: a quota does not refill within a second.
 const NON_TRANSIENT_429 = new Set(["daily_quota_exceeded", "monthly_quota_exceeded"]);
 
+/**
+ * How often the same person can be sent the same email on request. Enforced
+ * through the idempotency key, so Resend drops the duplicates and the cap holds
+ * across serverless instances, where an in-memory limiter does not.
+ */
+export const SEND_WINDOW_MS = 10 * 60_000;
+
+/** Number of the current window, to be appended to an idempotency key. */
+export function sendWindow(now: number = Date.now()): number {
+  return Math.floor(now / SEND_WINDOW_MS);
+}
+
+/**
+ * Resend answers 409 when a key was already used (or is being used right now):
+ * that email is out, so for the caller it is not a failure.
+ */
+export function isDuplicateSend({ name }: SendError): boolean {
+  return name === "invalid_idempotent_request" || name === "concurrent_idempotent_requests";
+}
+
 function isRetryable({ statusCode, name }: SendError): boolean {
   // The Resend SDK reports a failed fetch (DNS, reset, timeout) with no status.
   if (statusCode == null) return true;

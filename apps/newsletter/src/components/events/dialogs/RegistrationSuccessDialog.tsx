@@ -85,7 +85,7 @@ export function RegistrationSuccessDialog({
           </div>
         ) : null}
         <p className="text-xs text-bs-cream/60">
-          Riceverai un&rsquo;email di conferma e un promemoria il giorno dell&rsquo;evento.
+          Ti mandiamo il pass anche via email: se non lo vedi, controlla Spam e Promozioni.
         </p>
       </DialogContent>
       <DialogFooter>

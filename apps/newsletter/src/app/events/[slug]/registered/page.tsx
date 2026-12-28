@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { GenderGate } from "./GenderGate";
+import { PassDownload } from "./PassDownload";
 import { PhoneGate } from "./PhoneGate";
+import { basePath } from "@/lib/base-path";
 
 interface StatusContent {
   title: string;
@@ -10,7 +12,8 @@ interface StatusContent {
 const STATUS_CONTENT: Record<string, StatusContent> = {
   ok: {
     title: "CI SEI",
-    subtitle: "Sei in lista. Ti aspettiamo alla data — riceverai un promemoria via email.",
+    subtitle:
+      "Sei in lista. Ti mandiamo il pass via email: se non lo vedi, controlla Spam e Promozioni.",
   },
   already: {
     title: "GIÀ DENTRO",
@@ -35,9 +38,9 @@ const FALLBACK: StatusContent = {
 export default async function EventRegisteredPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; token?: string; event_slug?: string }>;
+  searchParams: Promise<{ status?: string; token?: string; event_slug?: string; pass?: string }>;
 }) {
-  const { status, token, event_slug } = await searchParams;
+  const { status, token, event_slug, pass } = await searchParams;
   const mainSiteUrl = process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? "/";
 
   if (status === "phone_required" && token && event_slug) {
@@ -165,6 +168,10 @@ export default async function EventRegisteredPage({
       <p className="font-body text-sm text-bs-cream/60 max-w-xs leading-relaxed [text-wrap:pretty]">
         {content.subtitle}
       </p>
+
+      {pass && (status === "ok" || status === "already") ? (
+        <PassDownload href={`${basePath}/api/events/pass?pass=${encodeURIComponent(pass)}`} />
+      ) : null}
 
       <a
         href={mainSiteUrl}

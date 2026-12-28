@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { basePath } from "@/lib/base-path";
+import { PassDownload } from "./PassDownload";
 import { normalizePhone, normalizeInstagramHandle } from "@/lib/contact-fields";
 
 interface PhoneGateProps {
@@ -23,6 +24,7 @@ export function PhoneGate({ token, eventSlug }: PhoneGateProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<"ok" | "already" | "error" | null>(null);
+  const [passUrl, setPassUrl] = useState<string | null>(null);
 
   async function handleSubmit() {
     const normalizedPhone = normalizePhone(phone);
@@ -58,6 +60,7 @@ export function PhoneGate({ token, eventSlug }: PhoneGateProps) {
       });
       const data = await res.json();
       if (res.ok && (data.status === "ok" || data.status === "already")) {
+        setPassUrl(data.passUrl ?? null);
         setResult(data.status === "already" ? "already" : "ok");
       } else {
         setResult("error");
@@ -75,7 +78,10 @@ export function PhoneGate({ token, eventSlug }: PhoneGateProps) {
         <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream mb-2">
           CI SEI
         </p>
-        <p className="font-body text-sm text-bs-cream/60">Sei in lista. Ti aspettiamo alla data.</p>
+        <p className="font-body text-sm text-bs-cream/60">
+          Sei in lista. Ti mandiamo il pass anche via email.
+        </p>
+        {passUrl ? <PassDownload href={passUrl} /> : null}
       </div>
     );
   }
@@ -87,6 +93,7 @@ export function PhoneGate({ token, eventSlug }: PhoneGateProps) {
           GIÀ DENTRO
         </p>
         <p className="font-body text-sm text-bs-cream/60">Eri già in lista per questa data.</p>
+        {passUrl ? <PassDownload href={passUrl} /> : null}
       </div>
     );
   }

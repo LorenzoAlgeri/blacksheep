@@ -2,6 +2,14 @@ import { NextRequest } from "next/server";
 import { z } from "zod/v4";
 import { getSupabase } from "@/lib/supabase";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
+import {
+  buildPassToken,
+  buildPassUrlForScreen,
+  resendEventPassEmail,
+  sendEventPassEmail,
+  type PassEvent,
+  type PassSubscriber,
+} from "@/lib/event-pass-email";
 import { genderSchema, optionalPhoneSchema, optionalInstagramSchema } from "@/lib/validations";
 
 /**
@@ -12,11 +20,15 @@ import { genderSchema, optionalPhoneSchema, optionalInstagramSchema } from "@/li
  * up the subscriber by token (must be confirmed) and the event by slug
  * (must be published). If gender or phone are missing, redirect with
  * gender_required / phone_required so the page can prompt for them. Otherwise
- * INSERT the registration with source='email_link'.
+ * INSERT the registration with source='email_link' and email the pass.
  *
  * POST handles those submissions: it stores whatever of gender / phone /
  * instagram is still missing, then registers for the event in one flow. It
  * answers with the next missing field when something is still needed.
+ *
+ * Both answers also carry the signed pass token, so the page can offer the pass
+ * on the spot instead of leaving people waiting for an email. The visitor holds
+ * the subscriber token, which already unlocks that same pass.
  *
  * No rate limit: tokens are unguessable secrets, and the link is one-shot
  * for the recipient (idempotent via UNIQUE constraint).
@@ -53,25 +65,48 @@ function redirectTo(siteUrl: string, slug: string, status: string, extra?: strin
   return Response.redirect(url, 303);
 }
 
-async function registerSubscriber(
+const EVENT_COLUMNS = "id, slug, title, event_date, venue, description, status";
+const LOG_TAG = "REGISTER_FROM_EMAIL";
+
+/** Insert the registration and email the pass; the pass again if already in. */
+async function registerAndSendPass(
   supabase: ReturnType<typeof getSupabase>,
-  eventId: string,
-  subscriberId: string,
+  event: PassEvent,
+  subscriber: PassSubscriber,
   request: NextRequest,
-) {
-  const ip = getClientIp(request);
-  const userAgent = getUserAgent(request);
+): Promise<{ status: "ok" | "already" | "error"; registrationId: string | null }> {
+  const { data: inserted, error } = await supabase
+    .from("list_event_registrations")
+    .insert({
+      event_id: event.id,
+      subscriber_id: subscriber.id,
+      source: "email_link",
+      ip: getClientIp(request),
+      user_agent: getUserAgent(request),
+      consent_version: "1.0",
+    })
+    .select("id")
+    .single();
 
-  const { error } = await supabase.from("list_event_registrations").insert({
-    event_id: eventId,
-    subscriber_id: subscriberId,
-    source: "email_link",
-    ip,
-    user_agent: userAgent,
-    consent_version: "1.0",
-  });
+  if (error?.code === "23505") {
+    const { registrationId } = await resendEventPassEmail({
+      supabase,
+      subscriber,
+      event,
+      logTag: LOG_TAG,
+    });
+    return { status: "already", registrationId };
+  }
 
-  return error;
+  if (error) {
+    console.error(`[${LOG_TAG}] Insert error:`, error.message, error.code);
+    return { status: "error", registrationId: null };
+  }
+
+  // The registration is committed: a mail failure is logged and changes nothing.
+  const registrationId = inserted?.id ?? null;
+  await sendEventPassEmail({ subscriber, event, registrationId, logTag: LOG_TAG });
+  return { status: "ok", registrationId };
 }
 
 export async function GET(request: NextRequest) {
@@ -96,7 +131,7 @@ export async function GET(request: NextRequest) {
 
   const { data: subscriber } = await supabase
     .from("subscribers")
-    .select("id, status, gender, phone")
+    .select("id, email, name, status, gender, phone")
     .eq("token", token)
     .maybeSingle();
 
@@ -106,7 +141,7 @@ export async function GET(request: NextRequest) {
 
   const { data: event } = await supabase
     .from("list_events")
-    .select("id, status")
+    .select(EVENT_COLUMNS)
     .eq("slug", slug)
     .maybeSingle();
 
@@ -122,22 +157,24 @@ export async function GET(request: NextRequest) {
     return redirectTo(siteUrl, slug, "phone_required", `&token=${token}&event_slug=${slug}`);
   }
 
-  const insertError = await registerSubscriber(supabase, event.id, subscriber.id, request);
+  const { status, registrationId } = await registerAndSendPass(
+    supabase,
+    event,
+    { ...subscriber, token },
+    request,
+  );
+  if (status === "error") return redirectTo(siteUrl, slug, "invalid");
 
-  if (insertError) {
-    if (insertError.code === "23505") {
-      return redirectTo(siteUrl, slug, "already");
-    }
-    console.error("[REGISTER_FROM_EMAIL] Insert error:", insertError.message, insertError.code);
-    return redirectTo(siteUrl, slug, "invalid");
-  }
-
-  return redirectTo(siteUrl, slug, "ok");
+  const passToken = buildPassToken(registrationId);
+  return redirectTo(
+    siteUrl,
+    slug,
+    status,
+    passToken ? `&pass=${encodeURIComponent(passToken)}` : undefined,
+  );
 }
 
 export async function POST(request: NextRequest) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-
   if (process.env.BLACKSHEEP_LIST_ENABLED !== "true") {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
@@ -159,7 +196,7 @@ export async function POST(request: NextRequest) {
 
   const { data: subscriber } = await supabase
     .from("subscribers")
-    .select("id, status, gender, phone, instagram_handle")
+    .select("id, email, name, status, gender, phone, instagram_handle")
     .eq("token", token)
     .maybeSingle();
 
@@ -169,7 +206,7 @@ export async function POST(request: NextRequest) {
 
   const { data: event } = await supabase
     .from("list_events")
-    .select("id, status")
+    .select(EVENT_COLUMNS)
     .eq("slug", slug)
     .maybeSingle();
 
@@ -195,19 +232,15 @@ export async function POST(request: NextRequest) {
     return Response.json({ status: "phone_required" });
   }
 
-  const insertError = await registerSubscriber(supabase, event.id, subscriber.id, request);
-
-  if (insertError) {
-    if (insertError.code === "23505") {
-      return Response.json({ status: "already" });
-    }
-    console.error(
-      "[REGISTER_FROM_EMAIL] POST insert error:",
-      insertError.message,
-      insertError.code,
-    );
+  const { status, registrationId } = await registerAndSendPass(
+    supabase,
+    event,
+    { ...subscriber, token },
+    request,
+  );
+  if (status === "error") {
     return Response.json({ error: "Errore registrazione" }, { status: 500 });
   }
 
-  return Response.json({ status: "ok" });
+  return Response.json({ status, passUrl: buildPassUrlForScreen(registrationId) });
 }

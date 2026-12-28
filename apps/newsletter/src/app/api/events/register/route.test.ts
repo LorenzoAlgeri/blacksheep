@@ -15,6 +15,8 @@ const { state } = vi.hoisted(() => ({
     subscriberUpdateResponse: { error: null as unknown },
     insertResponse: { error: null as unknown } as { data?: unknown; error: unknown },
     registrationCountResponse: { count: 0 as number | null, error: null as unknown },
+    /** Row found when the person was already on the list. */
+    registrationResponse: { data: null as unknown },
     sendResponse: { error: null as unknown },
     /** One-shot responses served before sendResponse; an Error is thrown instead. */
     sendQueue: [] as unknown[],
@@ -45,7 +47,14 @@ vi.mock("@/lib/supabase", () => {
   };
   const countBuilder = {
     select: vi.fn(() => countBuilder),
-    eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
+    // One .eq() is the capacity count; two and maybeSingle() is the row lookup.
+    eq: vi.fn(() =>
+      Object.assign(Promise.resolve(state.registrationCountResponse), {
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(() => Promise.resolve(state.registrationResponse)),
+        })),
+      }),
+    ),
   };
   const insertBuilder = {
     // The route now asks for the new row's id: .insert(...).select("id").single()
@@ -94,6 +103,7 @@ beforeEach(async () => {
   state.subscriberUpdateResponse = { error: null };
   state.insertResponse = { data: { id: "33333333-3333-4333-8333-333333333333" }, error: null };
   state.registrationCountResponse = { count: 0, error: null };
+  state.registrationResponse = { data: null };
   state.sendResponse = { error: null };
   state.sendQueue = [];
   state.sendCalls = [];
@@ -291,7 +301,36 @@ describe("POST /api/events/register", () => {
     const body = await res.json();
     expect(body.status).toBe("already_registered");
     expect(body.eventTitle).toBe(validEvent.title);
+    expect(body.passEmailSent).toBe(false);
     expect(state.sendCalls).toHaveLength(0);
+  });
+
+  it("sends the pass again to someone already registered who asks for it", async () => {
+    state.eventResponse = { data: { ...validEvent, slug: "monday-club-night" }, error: null };
+    state.subscriberResponse = {
+      data: {
+        id: "x",
+        name: "M",
+        status: "confirmed",
+        token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        gender: "female",
+        phone: "+393330000000",
+      },
+      error: null,
+    };
+    state.insertResponse = { error: { message: "duplicate key", code: "23505" } };
+    state.registrationResponse = {
+      data: { id: "reg-9", registered_at: "2026-01-01T10:00:00.000Z" },
+    };
+
+    const res = await POST(makeRequest(validBody, "1.1.1.55"));
+    const body = await res.json();
+
+    expect(body).toMatchObject({ status: "already_registered", passEmailSent: true });
+    // The pass goes to the inbox only: anyone can type someone else's address here.
+    expect(body.passUrl).toBeUndefined();
+    expect(state.sendCalls).toHaveLength(1);
+    expect(state.sendCalls[0]).toMatchObject({ to: "user@example.com" });
   });
 
   it("returns 404 when event not found", async () => {

@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-12-28 (email mancanti a chi entra dal bottone della newsletter; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -151,11 +151,21 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       l'email "Sei in lista" dopo la conferma include il pass. **Non e' provato che Resend fallisca
       in produzione**: controllare in resend.com/emails le persone che hanno segnalato il problema
       (nessuna riga = non partita; "Delivered" = spam o promozioni) e il piano in /settings/usage.
-- [ ] Il bottone "ISCRIVITI" della newsletter (`register-from-email`) non manda nessuna email e la
-      pagina di arrivo promette un promemoria che nessun codice invia. Decisione di Lorenzo: mandare
-      l'email (consuma quota Resend) o correggere il testo.
-- [ ] "Gia' registrato" non rimanda il pass. Opzione sicura: rimandare l'email all'indirizzo
-      registrato (e' gia' aperto qui sopra come bottone sulla schermata "GIA' IN LISTA").
+- [x] **Il bottone della newsletter ora manda il pass** (2026-12-28, dopo le richieste di
+      assistenza della serata del 28/12). `register-from-email` registrava senza inviare nessuna
+      email, e la pagina prometteva un promemoria che nessun codice invia. Ora parte l'email col
+      pass e il pass si scarica subito dalla pagina (nell'URL c'e' il token firmato del pass, non
+      quello di disiscrizione). Invio in un solo punto: `src/lib/event-pass-email.ts`.
+      **Da fare: deploy.** Diagnosi sulle richieste reali: `docs/deploy/diagnosi-email-mancanti.sql`.
+- [x] **"Gia' registrato" rimanda il pass** all'indirizzo registrato (2026-12-28), al massimo una
+      volta ogni 10 minuti; il pass non torna mai nella risposta del form.
+- [x] **Chi era `pending` e ricompilava il form non riceveva niente** (2026-12-28): la riga viene
+      scritta prima dell'invio, quindi un invio fallito bloccava la persona per sempre con "controlla
+      la tua email". Ora `/api/subscribe` rimanda la conferma (massimo una ogni 10 minuti), e tutte
+      le email di conferma ritentano su 429 e 5xx (`src/lib/confirmation-mailer.ts`).
+- [x] Tolta la promessa del promemoria da pagina, dialog ed email: nessun codice lo invia.
+- [ ] `register-from-email` non controlla capienza ne' chiusura iscrizioni, a differenza del form.
+      Trovato il 2026-12-28, non toccato.
 - [ ] Rate limiter in memoria (3/min su `register-and-subscribe`, 5/min su `register`, per IP e per
       istanza): cambiare le soglie solo se i log Vercel mostrano 429 reali (su Hobby i log durano
       1 ora: guardarli subito dopo un picco).

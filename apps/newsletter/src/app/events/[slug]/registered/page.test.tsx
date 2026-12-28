@@ -67,3 +67,29 @@ describe("EventRegisteredPage — phone gate", () => {
     expect(screen.getByRole("heading", { name: /QUALCOSA È ANDATO STORTO/i })).toBeDefined();
   });
 });
+
+describe("EventRegisteredPage — pass", () => {
+  async function renderWithParams(params: Record<string, string>) {
+    const jsx = await EventRegisteredPage({ searchParams: Promise.resolve(params) });
+    render(jsx);
+  }
+
+  it.each(["ok", "already"])("offers the pass right away for status=%s", async (status) => {
+    await renderWithParams({ status, pass: "signed.pass/token" });
+    expect(screen.getByRole("link", { name: /Scarica il pass/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/api/events/pass?pass=signed.pass%2Ftoken"),
+    );
+  });
+
+  it("shows no pass button without a pass, or on an error page", async () => {
+    await renderWithParams({ status: "ok" });
+    await renderWithParams({ status: "invalid", pass: "x" });
+    expect(screen.queryByRole("link", { name: /Scarica il pass/i })).toBeNull();
+  });
+
+  it("does not promise a reminder that no code sends", async () => {
+    await renderWithParams({ status: "ok" });
+    expect(screen.queryByText(/promemoria/i)).toBeNull();
+  });
+});
