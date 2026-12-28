@@ -4,7 +4,7 @@ Aggiornato al 2026-12-28 per produzione, email, cron e accesso alla porta (il re
 
 ## In una frase
 
-Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): una app di newsletter con iscrizione, lista eventi con pass QR e scanner alla porta, un sito single-page, e una cartella `spots/` con video Remotion. La produzione gira sul deploy del 2026-10-06; la correzione delle email mancanti (PR #20) è pronta ma non online.
+Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): una app di newsletter con iscrizione, lista eventi con pass QR e scanner alla porta, un sito single-page, e una cartella `spots/` con video Remotion. La produzione gira sul deploy del 2026-10-06; la correzione delle email mancanti (PR #20) è unita in `feat/blacksheep-list` in locale, ma non online.
 
 ## Cosa funziona oggi
 
@@ -21,9 +21,9 @@ Dettaglio e numeri completi in `docs/ROADMAP.md`, sezione "Serata del 28/12/2026
 
 - [Certo] In produzione c'è `dpl_EHLR46aDyo32q2n5Xcj66qhuEGoH`, creato il 2026-10-06 alle 09:22 UTC: nessun deploy successivo. Il codice è esattamente `966c9e4`: 496 file su 496 di newsletter e pacchetti hanno la stessa impronta (Vercel da solo non registra il commit, perché il deploy parte dalla CLI). URL per il rollback: `https://blacksheep-nteb6nmw8-lorenzos-projects-0026e847.vercel.app`.
 - [Certo] Per la serata del 28/12 il bottone della newsletter pesa 29 iscritti su 220 (13,2%) e nessuno di loro ha ricevuto l'email. Nessuna delle 9 richieste di assistenza degli ultimi 7 giorni viene da lì.
-- [Certo] Chi non ha ancora confermato e preme "Entra in lista" perde la richiesta: il codice non la salva. La PR #20 non lo corregge.
+- [Certo] Chi non ha ancora confermato e preme "Entra in lista" perde la richiesta: il codice in produzione non la salva. Corretto nella PR #20 con `d91b441`, da mettere online.
 - [Certo] Nessuna delle 7 persone che hanno scritto all'assistenza il 28/12 era in lista in quel momento (le altre 2 richieste sono del 23/12, per un'altra serata). Il gruppo più grande, 4 persone, non ha mai confermato pur avendo 3 o 4 email di conferma "delivered". [Ipotesi] Finiscono in Spam o Promozioni: da provare con un Gmail e un iCloud nuovi.
-- [Probabile] A parte, 64 nuovi confermati sono fuori lista: molti possono credersi dentro, perché l'email di conferma della sola newsletter dice "Manca solo un click per entrare nella lista".
+- [Probabile] A parte, 64 nuovi confermati sono fuori lista: molti possono credersi dentro, perché l'email di conferma della sola newsletter dice "Manca solo un click per entrare nella lista". Testo corretto con `d91b441`, da mettere online.
 - [Certo] Resend non è sul piano Free: 3.930 invii accettati il 28/12. Nome del piano e consumo del mese da leggere in Settings > Usage.
 - [Certo] `send-followups` ed `expire-pending` girano: 263 solleciti alle 10 UTC e 448 scadenze alle 04 UTC. La migrazione `20260831` è quindi applicata.
 
@@ -34,7 +34,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 - Prova sul campo dello scanner con due telefoni, anche in modalità aereo. Il fix del doppio scan è provato solo in test con camera finta.
 - Controlli in produzione mai fatti: prima esecuzione del cron `send-scheduled`; header `Permissions-Policy: camera=(self)` sulla pagina scan da Chrome su Android; impostare la regione Dublino nel dashboard Vercel.
 - Accesso alla porta senza credenziali admin: da progettare, in attesa della scelta di Lorenzo (roadmap, Fase 1).
-- Pass sulla pagina di conferma da link email e sulla schermata "già in lista"; form evento che si svuota dopo un errore; bottone "ISCRIVITI" che promette un'email che nessun codice invia; "già registrato" che non rimanda il pass.
+- Form evento che si svuota dopo un errore. Pass dal bottone della newsletter e "già registrato" sono corretti nella PR #20, da mettere online.
 - Cron `send-scheduled`: il claim `sent = true` avviene prima di leggere gli iscritti.
 - Fasi 2-5 non iniziate (segmentazione, drop, automazioni AI, galleria foto). Fase 6 (multi-tenancy) bloccata finché non ci sono 10 conversazioni di validazione prezzo.
 - Domande ai soci in `docs/DOMANDE-PER-IL-TEAM.md` (aggiornato al 2026-08-31), sezione risposte vuota.
@@ -46,7 +46,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 
 ## Prossimo passo
 
-Decidere se aggiungere alla PR #20 il salvataggio della richiesta di lista e i testi della conferma, poi deploy. Subito dopo, l'accesso alla porta. Resta da fare la prova sul campo dello scanner con due telefoni.
+Deploy della PR #20 con `scripts/deploy-prod.ps1`, solo con l'ok di Lorenzo e non a serata in corso. Unione fatta in locale il 2026-12-28 (`8f331c5`, non spinta su GitHub): build, tipi e lint senza errori, 1144 test della newsletter su 1144. Poi prova con un Gmail e un iCloud nuovi e, come lavoro separato, il link per serata per chi sta alla porta.
 
 ## Come si avvia e dove gira
 

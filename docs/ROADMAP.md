@@ -282,7 +282,7 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
 
 - [ ] **Deploy della PR #20**, poi prova dal vivo con un Gmail e un iCloud nuovi: newsletter, "Entra
       in lista" senza confermare, conferma. Risultato atteso: in lista e pass ricevuto. Annotare in
-      quale cartella arriva ogni email.
+      quale cartella arriva ogni email. Serve una serata futura pubblicata: al 2026-12-28 non ce n'e'.
 - [ ] **`spots/` non e' in `.vercelignore`** e pesa circa 800 MB senza `node_modules`: `vercel deploy`
       la carica (nel deploy del 2026-10-06 c'erano 400 suoi file). Da escludere.
 
