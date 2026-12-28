@@ -33,13 +33,20 @@ interface ConfirmationEmailArgs {
   venue: string;
   /** Base site URL (used to build the privacy-policy link). */
   siteUrl: string;
+  /**
+   * Title of the event this confirmation completes the list request for (raw —
+   * escaped internally). Omit it when the person only joined the newsletter: the
+   * click then puts them on no list, and the email must not say otherwise.
+   */
+  eventTitle?: string;
 }
 
 /**
- * Render the double-opt-in confirmation email body for newsletter signups.
+ * Render the double-opt-in confirmation email body, for newsletter signups and
+ * for list requests waiting on it (`eventTitle`).
  *
  * Design contract:
- *  - All user-controlled inputs (name, tagline, venue) are escaped before
+ *  - All user-controlled inputs (name, tagline, venue, eventTitle) are escaped before
  *    interpolation; URL inputs (confirmUrl, unsubscribeUrl, siteUrl) are
  *    expected to be valid URLs and are NOT escaped (HTML attribute usage).
  *  - The function is pure: same args → same string. No I/O.
@@ -48,7 +55,7 @@ interface ConfirmationEmailArgs {
  * Reused by /api/events/resend-confirmation in Phase 4 (same HTML payload).
  */
 export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
-  const { name, confirmUrl, unsubscribeUrl, tagline, venue, siteUrl } = args;
+  const { name, confirmUrl, unsubscribeUrl, tagline, venue, siteUrl, eventTitle } = args;
 
   const safeTagline = escapeHtml(tagline);
   const safeVenue = escapeHtml(venue);
@@ -56,6 +63,18 @@ export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
     name && name.length > 0
       ? `${escapeHtml(name.toUpperCase())}, SEI DEI NOSTRI!`
       : "SEI DEI NOSTRI!";
+
+  const copy = eventTitle
+    ? {
+        body: `Manca solo un click per entrare in lista per <strong style="color:#FFFFF3;">${escapeHtml(eventTitle)}</strong>.<br>Subito dopo ti arriva il pass.`,
+        cta: "ENTRA IN LISTA",
+        note: "Senza questa conferma non sei ancora in lista.",
+      }
+    : {
+        body: "Conferma la tua iscrizione alla newsletter.<br>Lineup, date esclusive e backstage pass &mdash; prima di tutti.",
+        cta: "CONFERMA",
+        note: "Per entrare a una serata serve anche la lista: la trovi subito dopo la conferma.",
+      };
 
   return `
 <!DOCTYPE html>
@@ -115,21 +134,21 @@ export function renderConfirmationEmail(args: ConfirmationEmailArgs): string {
         <!-- Main message -->
         <tr><td align="center" style="padding:0 40px;">
           <p style="margin:0 0 14px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:22px;color:#FFFFF3;letter-spacing:0.04em;">${heading}</p>
-          <p style="margin:0;font-size:14px;line-height:1.7;color:rgba(255,255,243,0.50);">Manca solo un click per entrare nella lista.<br>Lineup, date esclusive e backstage pass &mdash; prima di tutti.</p>
+          <p style="margin:0;font-size:14px;line-height:1.7;color:rgba(255,255,243,0.50);">${copy.body}</p>
         </td></tr>
 
         <!-- CTA Button -->
         <tr><td align="center" style="padding:40px 40px 0;">
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:320px;"><tr>
             <td align="center" style="background-color:#FFFFF3;border-radius:4px;">
-              <a href="${confirmUrl}" target="_blank" style="display:block;padding:18px 32px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:0.15em;color:#1a1a1a;text-decoration:none;font-weight:700;text-align:center;">ENTRA</a>
+              <a href="${confirmUrl}" target="_blank" style="display:block;padding:18px 32px;font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:0.15em;color:#1a1a1a;text-decoration:none;font-weight:700;text-align:center;">${copy.cta}</a>
             </td>
           </tr></table>
         </td></tr>
 
         <!-- Micro copy -->
         <tr><td align="center" style="padding:16px 40px 0;">
-          <p style="margin:0;font-size:11px;color:rgba(255,255,243,0.25);line-height:1.5;">Un click e sei dentro.</p>
+          <p style="margin:0;font-size:12px;color:rgba(255,255,243,0.50);line-height:1.5;">${copy.note}</p>
         </td></tr>
 
         <!-- Spacer -->

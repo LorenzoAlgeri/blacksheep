@@ -47,7 +47,12 @@ type SubscribeFormData = z.infer<typeof subscribeFormSchema>;
 type Suggestion = Extract<EmailValidation, { kind: "suggestion" }>;
 type DisposableResult = Extract<EmailValidation, { kind: "disposable" }>;
 
-export function SubscribeForm() {
+interface SubscribeFormProps {
+  /** Passed on to the success message, which then points to the list. */
+  hasOpenEvents?: boolean;
+}
+
+export function SubscribeForm({ hasOpenEvents = false }: SubscribeFormProps) {
   const emailErrorId = useId();
   const confirmErrorId = useId();
   const genderErrorId = useId();
@@ -120,7 +125,7 @@ export function SubscribeForm() {
   }
 
   if (submitted) {
-    return <SuccessMessage />;
+    return <SuccessMessage hasOpenEvents={hasOpenEvents} />;
   }
 
   const emailReg = register("email");

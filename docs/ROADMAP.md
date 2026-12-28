@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-12-28 (email mancanti a chi entra dal bottone della newsletter; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-12-28 (email mancanti a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -163,6 +163,19 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       scritta prima dell'invio, quindi un invio fallito bloccava la persona per sempre con "controlla
       la tua email". Ora `/api/subscribe` rimanda la conferma (massimo una ogni 10 minuti), e tutte
       le email di conferma ritentano su 429 e 5xx (`src/lib/confirmation-mailer.ts`).
+- [x] **La richiesta di lista di chi non ha ancora confermato andava persa** (2026-12-28, trovata con
+      i dati della serata). `/api/events/register` rispondeva "conferma prima" senza scrivere nulla in
+      `pending_event_intents`, quindi dopo la conferma la persona restava fuori lista. Ora la
+      richiesta viene salvata prima di tutto il resto e `/api/confirm` la completa. **Da fare: deploy.**
+- [x] **Chi si iscriveva solo alla newsletter credeva di essere in lista** (2026-12-28): l'email di
+      conferma diceva "Manca solo un click per entrare nella lista" a tutti. Ora nomina la serata solo
+      se c'e' una richiesta in attesa; altrimenti dice che la lista e' un passo a parte, e la pagina
+      dopo la conferma offre la serata aperta con un click (`src/lib/events/fetchJoinableEvents.ts`,
+      esclude liste chiuse o piene). **Da fare: deploy.**
+- [ ] **Conferma consegnata ma mai cliccata**: e' il gruppo piu' numeroso (42 iscritti su 147 ancora in attesa,
+      4 delle 9 richieste di assistenza del 23-28/12). Resend le segna "delivered", quindi non e' un
+      problema di invio. Prima di toccare il codice: iscriversi con un Gmail e un iCloud nuovi e
+      guardare in che cartella arriva l'email.
 - [x] Tolta la promessa del promemoria da pagina, dialog ed email: nessun codice lo invia.
 - [ ] `register-from-email` non controlla capienza ne' chiusura iscrizioni, a differenza del form.
       Trovato il 2026-12-28, non toccato.

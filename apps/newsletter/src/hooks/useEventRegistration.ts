@@ -145,6 +145,9 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               passUrl: json.passUrl ?? null,
             });
             break;
+          case "pending_subscriber":
+            setState({ kind: "pending_subscriber", email });
+            break;
           case "already_registered":
             setState({
               kind: "already_registered",
@@ -198,6 +201,9 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               guestName: json.guestName ?? null,
               passUrl: json.passUrl ?? null,
             });
+            break;
+          case "pending_subscriber":
+            setState({ kind: "pending_subscriber", email });
             break;
           case "already_registered":
             setState({

@@ -40,6 +40,12 @@ describe("PendingConfirmationDialog", () => {
     expect(screen.getByText(/Promozioni/)).toBeInTheDocument();
   });
 
+  it("says the list request is saved but only counts after the confirmation", () => {
+    render(<PendingConfirmationDialog {...baseProps} />);
+    expect(screen.getByText(/richiesta per la lista è salvata/i)).toBeInTheDocument();
+    expect(screen.getByText(/non sei ancora in lista/i)).toBeInTheDocument();
+  });
+
   it("calls fetch with email on Reinvia click", async () => {
     mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
     render(<PendingConfirmationDialog {...baseProps} />);

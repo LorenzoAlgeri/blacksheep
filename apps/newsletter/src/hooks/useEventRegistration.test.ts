@@ -451,6 +451,34 @@ describe("useEventRegistration — phone gate", () => {
     expect(result.current.state.kind).toBe("registered");
   });
 
+  it("submitPhone() lands on pending_subscriber when the email is still to be confirmed", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "phone_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "pending_subscriber" }));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitPhone("+393331234567", undefined);
+    });
+    expect(result.current.state).toEqual({ kind: "pending_subscriber", email: "user@example.com" });
+  });
+
+  it("submitGender() lands on pending_subscriber when the email is still to be confirmed", async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeResponse({ status: "gender_required" }))
+      .mockResolvedValueOnce(makeResponse({ status: "pending_subscriber" }));
+    const { result } = renderHook(() => useEventRegistration(EVENT_ID));
+    await act(async () => {
+      await result.current.register("user@example.com", "user@example.com");
+    });
+    await act(async () => {
+      await result.current.submitGender("female" as Gender);
+    });
+    expect(result.current.state).toEqual({ kind: "pending_subscriber", email: "user@example.com" });
+  });
+
   it("submitPhone() does nothing when the flow is not waiting for a phone", async () => {
     const { result } = renderHook(() => useEventRegistration(EVENT_ID));
 

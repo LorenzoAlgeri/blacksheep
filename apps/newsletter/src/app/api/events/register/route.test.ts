@@ -24,6 +24,9 @@ const { state } = vi.hoisted(() => ({
     /** Second argument of every emails.send call (where the idempotency key lives). */
     sendOptions: [] as unknown[],
     updatePayloads: [] as Record<string, unknown>[],
+    /** Rows inserted into pending_event_intents. */
+    intentPayloads: [] as unknown[],
+    intentInsertResponse: { error: null as unknown },
   },
 }));
 
@@ -65,12 +68,19 @@ vi.mock("@/lib/supabase", () => {
     })),
     select: vi.fn(() => countBuilder),
   };
+  const intentBuilder = {
+    insert: vi.fn((payload: unknown) => {
+      state.intentPayloads.push(payload);
+      return Promise.resolve(state.intentInsertResponse);
+    }),
+  };
   return {
     getSupabase: () => ({
       from: vi.fn((table: string) => {
         if (table === "list_events") return eventBuilder;
         if (table === "subscribers") return subscriberBuilder;
         if (table === "list_event_registrations") return insertBuilder;
+        if (table === "pending_event_intents") return intentBuilder;
         throw new Error(`Unexpected table: ${table}`);
       }),
     }),
@@ -109,6 +119,8 @@ beforeEach(async () => {
   state.sendCalls = [];
   state.sendOptions = [];
   state.updatePayloads = [];
+  state.intentPayloads = [];
+  state.intentInsertResponse = { error: null };
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
 });
@@ -168,17 +180,67 @@ describe("POST /api/events/register", () => {
     expect(state.sendCalls).toHaveLength(1);
   });
 
-  it("returns pending_subscriber and DOES NOT send email", async () => {
-    state.eventResponse = { data: validEvent, error: null };
-    state.subscriberResponse = {
-      data: { id: "x", name: null, status: "pending", token: "t" },
-      error: null,
+  describe("someone who has not confirmed the email yet", () => {
+    const pendingSubscriber = {
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "Mario",
+      status: "pending",
+      token: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      gender: "male",
+      phone: "+393330000000",
+      instagram_handle: null,
     };
-    const res = await POST(makeRequest(validBody, "1.1.1.2"));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.status).toBe("pending_subscriber");
-    expect(state.sendCalls).toHaveLength(0);
+    const intent = { subscriber_id: pendingSubscriber.id, event_id: validEvent.id };
+
+    beforeEach(() => {
+      state.eventResponse = { data: validEvent, error: null };
+      state.subscriberResponse = { data: pendingSubscriber, error: null };
+    });
+
+    it("keeps the list request for the confirmation, registers nobody and sends no email", async () => {
+      const res = await POST(makeRequest(validBody, "1.1.1.2"));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.status).toBe("pending_subscriber");
+      expect(state.intentPayloads).toEqual([intent]);
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it("answers the same when the request was already saved", async () => {
+      state.intentInsertResponse = { error: { code: "23505", message: "duplicate" } };
+      const res = await POST(makeRequest(validBody, "1.1.2.1"));
+      expect(res.status).toBe(200);
+      expect((await res.json()).status).toBe("pending_subscriber");
+    });
+
+    it("answers 500 instead of promising a place when the request cannot be saved", async () => {
+      state.intentInsertResponse = { error: { code: "XX000", message: "down" } };
+      const res = await POST(makeRequest(validBody, "1.1.2.2"));
+      expect(res.status).toBe(500);
+    });
+
+    it("asks for the missing phone, with the request already saved", async () => {
+      state.subscriberResponse = { data: { ...pendingSubscriber, phone: null }, error: null };
+      const res = await POST(makeRequest(validBody, "1.1.2.3"));
+      expect((await res.json()).status).toBe("phone_required");
+      expect(state.intentPayloads).toEqual([intent]);
+    });
+
+    it("stores the phone and goes back to waiting for the confirmation", async () => {
+      state.subscriberResponse = { data: { ...pendingSubscriber, phone: null }, error: null };
+      const res = await POST(makeRequest({ ...validBody, phone: "+393331234567" }, "1.1.2.4"));
+      expect((await res.json()).status).toBe("pending_subscriber");
+      expect(state.updatePayloads).toEqual([{ phone: "+393331234567" }]);
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it("saves nothing when the list is full", async () => {
+      state.eventResponse = { data: { ...validEvent, capacity: 10 }, error: null };
+      state.registrationCountResponse = { count: 10, error: null };
+      const res = await POST(makeRequest(validBody, "1.1.2.5"));
+      expect(res.status).toBe(403);
+      expect(state.intentPayloads).toHaveLength(0);
+    });
   });
 
   it("returns no_subscriber when email not in DB and DOES NOT send email", async () => {

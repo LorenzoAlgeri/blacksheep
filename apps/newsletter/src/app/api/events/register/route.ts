@@ -116,14 +116,9 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  if (subscriber.status === "pending") {
-    return Response.json({
-      status: "pending_subscriber",
-      message: "Hai un'email di conferma in sospeso. Conferma prima di iscriverti alla lista.",
-    });
-  }
+  const isPending = subscriber.status === "pending";
 
-  if (subscriber.status !== "confirmed") {
+  if (!isPending && subscriber.status !== "confirmed") {
     // unsubscribed / unknown → same anti-enumeration shape
     return Response.json({
       status: "no_subscriber",
@@ -131,7 +126,22 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // 4. confirmed → check gender (required since 2026-05; legacy users may not have it)
+  // 3b. pending → keep the request, or it is lost: /api/confirm registers people
+  //     for the events queued here and nothing else. Saved before the gates
+  //     below, so whoever gives up at the phone question still gets in.
+  if (isPending) {
+    const { error: intentError } = await supabase.from("pending_event_intents").insert({
+      subscriber_id: subscriber.id,
+      event_id: event.id,
+    });
+    // 23505: already queued by an earlier attempt.
+    if (intentError && intentError.code !== "23505") {
+      console.error("[EVENTS_REGISTER] Intent insert error:", intentError.message);
+      return Response.json({ error: "Errore interno." }, { status: 500 });
+    }
+  }
+
+  // 4. check gender (required since 2026-05; legacy users may not have it)
   const incomingGender = parsed.data.gender ?? null;
   if (!subscriber.gender) {
     if (!incomingGender) {
@@ -148,7 +158,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 4b. confirmed → phone gate. An event registration must always end with a
+  // 4b. phone gate. An event registration must always end with a
   // reachable number on file (decision D1): WhatsApp is the channel that gets
   // read the night of the event. Legacy subscribers are asked once, here.
   const incomingPhone = parsed.data.phone ?? null;
@@ -173,6 +183,13 @@ export async function POST(request: NextRequest) {
       console.error("[EVENTS_REGISTER] Contact update error:", contactError.message);
       return Response.json({ error: "Errore interno." }, { status: 500 });
     }
+  }
+
+  if (isPending) {
+    return Response.json({
+      status: "pending_subscriber",
+      message: "Richiesta salvata. Conferma la tua email per entrare in lista.",
+    });
   }
 
   const passSubscriber = {

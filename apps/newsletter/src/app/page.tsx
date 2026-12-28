@@ -119,7 +119,7 @@ export default async function Home() {
 
             {/* 6. Form */}
             <div className="w-full max-w-[320px]">
-              <SubscribeForm />
+              <SubscribeForm hasOpenEvents={events.length > 0} />
             </div>
 
             {/* 7. Micro-copy */}
