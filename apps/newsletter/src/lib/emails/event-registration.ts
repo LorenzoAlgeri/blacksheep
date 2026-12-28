@@ -181,14 +181,6 @@ export function renderEventRegistrationEmail(args: EventRegistrationEmailArgs): 
         <!-- Spacer -->
         <tr><td style="height:48px;font-size:0;line-height:0;">&nbsp;</td></tr>
 
-        <!-- Reminder copy -->
-        <tr><td align="center" style="padding:0 40px;">
-          <p style="margin:0;font-size:11px;color:rgba(255,255,243,0.30);line-height:1.5;">Riceverai un promemoria il giorno dell'evento.</p>
-        </td></tr>
-
-        <!-- Spacer -->
-        <tr><td style="height:56px;font-size:0;line-height:0;">&nbsp;</td></tr>
-
         <!-- Bottom divider -->
         <tr><td align="center" style="padding:0 80px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>

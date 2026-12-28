@@ -1,6 +1,11 @@
 import Image from "next/image";
 import { ConfirmMotion } from "@/components/ConfirmMotion";
 import { CompleteProfile } from "@/components/CompleteProfile";
+import { basePath } from "@/lib/base-path";
+import { formatEventDate } from "@/lib/dates";
+import { fetchJoinableEvents } from "@/lib/events/fetchJoinableEvents";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function ConfirmPage({
   searchParams,
@@ -8,6 +13,11 @@ export default async function ConfirmPage({
   searchParams: Promise<{ already?: string; event?: string; token?: string }>;
 }) {
   const { already, event: hasEvent, token } = await searchParams;
+
+  // Confirming the email puts nobody on a list, except for the events already
+  // requested (`hasEvent`). Everyone else gets the open ones here, one click away.
+  const joinableEvents =
+    token && UUID_RE.test(token) && !hasEvent ? await fetchJoinableEvents() : [];
 
   const mainSiteUrl = process.env.NEXT_PUBLIC_MAIN_SITE_URL ?? "/";
 
@@ -58,8 +68,34 @@ export default async function ConfirmPage({
             data-confirm="event-note"
             className="font-body text-sm text-bs-cream/50 max-w-xs leading-relaxed mt-3"
           >
-            Sei anche in lista per l&apos;evento!
+            Sei in lista per l&apos;evento: il pass ti arriva via email.
           </p>
+        )}
+
+        {joinableEvents.length > 0 && (
+          <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
+            <p className="font-body text-sm leading-relaxed text-bs-cream/70 [text-wrap:pretty]">
+              {already
+                ? "Vuoi entrare a una serata, o non trovi più il pass? Clicca qui sotto e te lo mandiamo via email."
+                : "Non sei ancora in lista per una serata. Ti basta un click:"}
+            </p>
+            {joinableEvents.map((event) => (
+              // A plain anchor: this GET registers the person, so it must never
+              // be prefetched the way next/link does.
+              <a
+                key={event.slug}
+                href={`${basePath}/api/events/register-from-email?token=${token}&event_slug=${encodeURIComponent(event.slug)}`}
+                className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-md bg-bs-cream px-6 py-3 text-black hover:opacity-90 transition-opacity motion-reduce:transition-none"
+              >
+                <span className="font-[family-name:var(--font-brand)] text-sm uppercase tracking-[0.15em]">
+                  Entra in lista
+                </span>
+                <span className="font-body text-xs">
+                  {event.title} · {formatEventDate(event.event_date)}
+                </span>
+              </a>
+            ))}
+          </div>
         )}
 
         {/* Optional contact step — only for a fresh confirmation, and only when

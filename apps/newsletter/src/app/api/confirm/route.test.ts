@@ -191,6 +191,9 @@ describe("GET /api/confirm", () => {
     };
     const res = await GET(makeReq(VALID_TOKEN));
     expect(locationOf(res)).toContain("/newsletter/confirm?already=true");
+    // Mail scanners open the link first: the person lands here and still needs
+    // a way onto the list.
+    expect(locationOf(res)).toContain(`token=${VALID_TOKEN}`);
     expect(state.updateSpy).not.toHaveBeenCalled();
   });
 

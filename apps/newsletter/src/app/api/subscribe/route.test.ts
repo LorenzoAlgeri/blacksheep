@@ -15,8 +15,14 @@ const { state } = vi.hoisted(() => ({
     resendError: null as unknown,
     /** Track every table name passed to supabase.from() */
     fromCalls: [] as string[],
+    /** One-shot Resend errors served before resendError */
+    resendQueue: [] as unknown[],
     /** Track actual Resend send() calls */
     sendCalls: 0,
+    /** Second argument of every emails.send call (where the idempotency key lives) */
+    sendOptions: [] as unknown[],
+    /** Every subscribers.update(): payload plus the .eq() filters chained on it */
+    updates: [] as { payload: Record<string, unknown>; filters: [string, unknown][] }[],
     /** Every payload passed to subscribers.upsert() */
     upsertPayloads: [] as Record<string, unknown>[],
   },
@@ -43,13 +49,27 @@ vi.mock("@/lib/supabase", () => {
     b.eq = vi.fn(() => b);
     b.single = vi.fn(singleResolve);
     b.maybeSingle = vi.fn(maybeSingleResult);
+    b.update = vi.fn((payload: unknown) => {
+      const call = {
+        payload: payload as Record<string, unknown>,
+        filters: [] as [string, unknown][],
+      };
+      state.updates.push(call);
+      const chain = Object.assign(Promise.resolve({ error: null }), {
+        eq: vi.fn((column: string, value: unknown) => {
+          call.filters.push([column, value]);
+          return chain;
+        }),
+      });
+      return chain;
+    });
     b.upsert = vi.fn((payload: unknown) => {
       state.upsertPayloads.push(payload as Record<string, unknown>);
       const inner: Record<string, (...a: unknown[]) => unknown> = {};
       inner.select = vi.fn(() => ({
         single: vi.fn(() =>
           Promise.resolve({
-            data: state.upsertError ? null : { token: state.upsertToken },
+            data: state.upsertError ? null : { id: "sub-new", token: state.upsertToken },
             error: state.upsertError ?? null,
           }),
         ),
@@ -81,9 +101,11 @@ vi.mock("@/lib/supabase", () => {
 vi.mock("@/lib/resend", () => ({
   getResend: () => ({
     emails: {
-      send: vi.fn(() => {
+      send: vi.fn((_args: unknown, options?: unknown) => {
         state.sendCalls++;
-        return Promise.resolve({ error: state.resendError ?? null });
+        state.sendOptions.push(options);
+        const queued = state.resendQueue.shift();
+        return Promise.resolve({ error: queued ?? state.resendError ?? null });
       }),
     },
   }),
@@ -112,6 +134,9 @@ beforeEach(async () => {
   state.resendError = null;
   state.fromCalls = [];
   state.sendCalls = 0;
+  state.resendQueue = [];
+  state.sendOptions = [];
+  state.updates = [];
   const mod = await import("./route");
   POST = mod.POST as unknown as typeof POST;
 });
@@ -190,9 +215,14 @@ describe("POST /api/subscribe — timing normalization [SEC-MED-05]", () => {
 });
 
 // ---------------------------------------------------------------------------
-// SEC-MED-05: functional correctness — email must be sent only for new subs
+// SEC-MED-05: functional correctness — email only to new and pending subs
 // ---------------------------------------------------------------------------
 describe("POST /api/subscribe — email send behaviour [SEC-MED-05]", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("sends a confirmation email for a new subscriber", async () => {
     state.lookupResult = null;
     await POST(makeReq());
@@ -205,10 +235,65 @@ describe("POST /api/subscribe — email send behaviour [SEC-MED-05]", () => {
     expect(state.sendCalls).toBe(0);
   });
 
-  it("does NOT send email to a pending subscriber", async () => {
+  // A pending person who fills the form again is someone the first email never
+  // reached. Answering "check your inbox" without sending anything left them
+  // stuck for good, above all when that first send had failed.
+  it("sends the confirmation again to a pending subscriber", async () => {
+    state.lookupResult = { id: "sub-2", token: "tok-2", status: "pending" };
+    const res = await POST(makeReq());
+    expect(res.status).toBe(200);
+    expect(state.sendCalls).toBe(1);
+  });
+
+  it("recovers when the first send failed and the person tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.lookupResult = null;
+    state.resendQueue = [{ statusCode: 422, name: "validation_error" }];
+    expect((await POST(makeReq())).status).toBe(500);
+
+    state.lookupResult = { id: "sub-new", token: "upsert-token-abc", status: "pending" };
+    expect((await POST(makeReq())).status).toBe(200);
+    expect(state.sendCalls).toBe(2);
+  });
+
+  it("caps repeated requests for one address to an email every ten minutes (anti-bombing)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    state.lookupResult = { id: "sub-2", token: "tok-2", status: "pending" };
+
+    vi.setSystemTime(new Date("2026-12-28T18:00:00.000Z"));
+    await POST(makeReq());
+    vi.setSystemTime(new Date("2026-12-28T18:09:00.000Z"));
+    await POST(makeReq());
+    vi.setSystemTime(new Date("2026-12-28T18:11:00.000Z"));
+    await POST(makeReq());
+
+    const [first, second, third] = state.sendOptions;
+    expect(second).toEqual(first); // same key: Resend drops the duplicate
+    expect(third).not.toEqual(first);
+  });
+
+  it("restarts the 14-day clock of a pending subscriber, and only that", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-28T18:00:00.000Z"));
     state.lookupResult = { id: "sub-2", token: "tok-2", status: "pending" };
     await POST(makeReq());
-    expect(state.sendCalls).toBe(0);
+    expect(state.updates).toEqual([
+      {
+        payload: { subscribed_at: "2026-12-28T18:00:00.000Z" },
+        filters: [
+          ["id", "sub-2"],
+          ["status", "pending"],
+        ],
+      },
+    ]);
+  });
+
+  it("retries a rate-limited confirmation email", async () => {
+    state.lookupResult = null;
+    state.resendQueue = [{ statusCode: 429, name: "rate_limit_exceeded" }];
+    const res = await POST(makeReq());
+    expect(res.status).toBe(200);
+    expect(state.sendCalls).toBe(2);
   });
 
   it("does NOT send email to a blocked subscriber", async () => {
@@ -288,7 +373,7 @@ describe("POST /api/subscribe — opt-in cycle restart", () => {
   });
 
   // Characterization: these already pass, they guard the rows that must never be
-  // rewritten (and the deliberate "already pending: do not resend" rule).
+  // rewritten by the public form.
   it.each([
     ["confirmed", { id: "sub-c", token: "tok-c", status: "confirmed" }],
     ["blocked", { id: "sub-b", token: "tok-b", status: "blocked" }],

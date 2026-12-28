@@ -15,7 +15,12 @@ type RegistrationState =
       passUrl?: string | null;
     }
   | { kind: "pending_subscriber"; email: string }
-  | { kind: "already_registered"; eventTitle: string; eventDate: string }
+  | {
+      kind: "already_registered";
+      eventTitle: string;
+      eventDate: string;
+      passEmailSent?: boolean;
+    }
   | { kind: "no_subscriber" }
   | { kind: "pending_confirmation" }
   | { kind: "gender_required"; email: string; emailConfirmation: string }
@@ -82,6 +87,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "already_registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              passEmailSent: json.passEmailSent === true,
             });
             break;
           case "no_subscriber":
@@ -139,11 +145,15 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               passUrl: json.passUrl ?? null,
             });
             break;
+          case "pending_subscriber":
+            setState({ kind: "pending_subscriber", email });
+            break;
           case "already_registered":
             setState({
               kind: "already_registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              passEmailSent: json.passEmailSent === true,
             });
             break;
           default:
@@ -192,11 +202,15 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               passUrl: json.passUrl ?? null,
             });
             break;
+          case "pending_subscriber":
+            setState({ kind: "pending_subscriber", email });
+            break;
           case "already_registered":
             setState({
               kind: "already_registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              passEmailSent: json.passEmailSent === true,
             });
             break;
           case "phone_required":
@@ -271,6 +285,7 @@ export function useEventRegistration(eventId: string): UseEventRegistrationRetur
               kind: "already_registered",
               eventTitle: json.eventTitle,
               eventDate: json.eventDate,
+              passEmailSent: json.passEmailSent === true,
             });
             break;
           case "no_subscriber":

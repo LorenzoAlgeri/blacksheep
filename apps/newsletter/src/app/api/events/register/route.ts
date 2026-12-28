@@ -1,13 +1,14 @@
 import { NextRequest } from "next/server";
 import { eventRegisterSchema } from "@/lib/validations";
 import { getSupabase } from "@/lib/supabase";
-import { getResend } from "@/lib/resend";
-import { sendWithRetry } from "@/lib/send-with-retry";
 import { rateLimitEventRegister } from "@/lib/rate-limit";
 import { isAllowedOrigin } from "@/lib/origin-check";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
-import { signCheckinToken } from "@/lib/qr-token";
-import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
+import {
+  buildPassUrlForScreen,
+  resendEventPassEmail,
+  sendEventPassEmail,
+} from "@/lib/event-pass-email";
 
 /**
  * POST /api/events/register — public BlackSheep List event registration.
@@ -21,30 +22,6 @@ import { renderEventRegistrationEmail } from "@/lib/emails/event-registration";
  * non-existent ones (no_subscriber); a probing attacker cannot tell from
  * the response whether an email is in the system or banned.
  */
-/**
- * Link to the door pass PDF. Built only when the signing secret is configured:
- * without it the pass endpoint answers 500, and an email with a dead button is
- * worse than an email with no button.
- */
-function buildPassUrlForEmail(siteUrl: string, token: string, slug: string): string | undefined {
-  if (!process.env.QR_SIGNING_SECRET) return undefined;
-  return `${siteUrl}/api/events/pass?token=${token}&event_slug=${encodeURIComponent(slug)}`;
-}
-/**
- * Pass link for the confirmation SCREEN, not the email.
- *
- * The email link carries the subscriber token, which is the same value that
- * unsubscribes them; that is acceptable inside an inbox and wrong in an API
- * response the browser can read. This one carries the pass's own signed token -
- * the very value already printed in the QR - so it unlocks the pass and
- * nothing else.
- */
-function buildPassUrlForScreen(siteUrl: string, registrationId: string | null): string | undefined {
-  const secret = process.env.QR_SIGNING_SECRET;
-  if (!secret || !registrationId) return undefined;
-  return `${siteUrl}/api/events/pass?pass=${encodeURIComponent(signCheckinToken(registrationId, secret))}`;
-}
-
 export async function POST(request: NextRequest) {
   if (process.env.BLACKSHEEP_LIST_ENABLED !== "true") {
     return Response.json({ error: "Not found" }, { status: 404 });
@@ -139,14 +116,9 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  if (subscriber.status === "pending") {
-    return Response.json({
-      status: "pending_subscriber",
-      message: "Hai un'email di conferma in sospeso. Conferma prima di iscriverti alla lista.",
-    });
-  }
+  const isPending = subscriber.status === "pending";
 
-  if (subscriber.status !== "confirmed") {
+  if (!isPending && subscriber.status !== "confirmed") {
     // unsubscribed / unknown → same anti-enumeration shape
     return Response.json({
       status: "no_subscriber",
@@ -154,7 +126,22 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // 4. confirmed → check gender (required since 2026-05; legacy users may not have it)
+  // 3b. pending → keep the request, or it is lost: /api/confirm registers people
+  //     for the events queued here and nothing else. Saved before the gates
+  //     below, so whoever gives up at the phone question still gets in.
+  if (isPending) {
+    const { error: intentError } = await supabase.from("pending_event_intents").insert({
+      subscriber_id: subscriber.id,
+      event_id: event.id,
+    });
+    // 23505: already queued by an earlier attempt.
+    if (intentError && intentError.code !== "23505") {
+      console.error("[EVENTS_REGISTER] Intent insert error:", intentError.message);
+      return Response.json({ error: "Errore interno." }, { status: 500 });
+    }
+  }
+
+  // 4. check gender (required since 2026-05; legacy users may not have it)
   const incomingGender = parsed.data.gender ?? null;
   if (!subscriber.gender) {
     if (!incomingGender) {
@@ -171,7 +158,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 4b. confirmed → phone gate. An event registration must always end with a
+  // 4b. phone gate. An event registration must always end with a
   // reachable number on file (decision D1): WhatsApp is the channel that gets
   // read the night of the event. Legacy subscribers are asked once, here.
   const incomingPhone = parsed.data.phone ?? null;
@@ -198,6 +185,20 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  if (isPending) {
+    return Response.json({
+      status: "pending_subscriber",
+      message: "Richiesta salvata. Conferma la tua email per entrare in lista.",
+    });
+  }
+
+  const passSubscriber = {
+    id: subscriber.id,
+    email,
+    name: subscriber.name,
+    token: subscriber.token,
+  };
+
   // 5. INSERT registration
   const { data: insertedRegistration, error: insertError } = await supabase
     .from("list_event_registrations")
@@ -216,59 +217,35 @@ export async function POST(request: NextRequest) {
 
   if (insertError) {
     if (insertError.code === "23505") {
+      // The pass goes to the registered inbox and never into this response:
+      // anyone can type someone else's address in the form.
+      const { sent } = await resendEventPassEmail({
+        supabase,
+        subscriber: passSubscriber,
+        event,
+        logTag: "EVENTS_REGISTER",
+      });
       return Response.json({
         status: "already_registered",
         message: "Sei già iscritto a questo evento",
         eventTitle: event.title,
         eventDate: event.event_date,
+        passEmailSent: sent,
       });
     }
     console.error("[EVENTS_REGISTER] Insert error:", insertError.message, insertError.code);
     return Response.json({ error: "Errore interno." }, { status: 500 });
   }
 
-  // 5. Send confirmation email. The registration is committed, so a failure here
-  //    is logged and never rolled back; the screen already offers the pass.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const unsubscribeUrl = `${siteUrl}/api/unsubscribe?token=${subscriber.token}`;
-
-  const resend = getResend();
-  const emailPayload = {
-    from: process.env.RESEND_FROM_EMAIL ?? "BLACK SHEEP <noreply@blacksheep.community>",
-    replyTo: process.env.REPLY_TO_EMAIL ?? undefined,
-    to: email,
-    subject: `Sei in lista — ${event.title}`,
-    html: renderEventRegistrationEmail({
-      passUrl: buildPassUrlForEmail(siteUrl, subscriber.token, event.slug),
-      name: subscriber.name ?? undefined,
-      eventTitle: event.title,
-      eventDate: event.event_date,
-      eventVenue: event.venue,
-      eventDescription: event.description,
-      unsubscribeUrl,
-      siteUrl,
-    }),
-  };
-  // Same key on every attempt: a retry after a 5xx or a dropped connection may
-  // follow a message that was in fact delivered, and must not send it twice.
-  const idempotencyKey = insertedRegistration?.id
-    ? `event-pass/${insertedRegistration.id}`
-    : `event-pass/${subscriber.id}/${event.id}`;
-
-  const emailResult = await sendWithRetry(() =>
-    resend.emails.send(emailPayload, { idempotencyKey }),
-  );
-
-  if (emailResult.error) {
-    // No address and no provider message: both can contain it.
-    console.error("[EVENTS_REGISTER] Pass email not sent", {
-      attempts: emailResult.attempts,
-      statusCode: emailResult.error.statusCode ?? null,
-      code: emailResult.error.name ?? null,
-      subscriberId: subscriber.id,
-      eventId: event.id,
-    });
-  }
+  // 6. Send the pass. The registration is committed, so a failure here is logged
+  //    and never rolled back; the screen already offers the pass.
+  const registrationId = insertedRegistration?.id ?? null;
+  await sendEventPassEmail({
+    subscriber: passSubscriber,
+    event,
+    registrationId,
+    logTag: "EVENTS_REGISTER",
+  });
 
   return Response.json({
     status: "registered",
@@ -277,6 +254,6 @@ export async function POST(request: NextRequest) {
     // Shown in the confirmation dialog, which people screenshot and show at
     // the door: a screenshot without a name on it works for a whole group.
     guestName: subscriber.name ?? null,
-    passUrl: buildPassUrlForScreen(siteUrl, insertedRegistration?.id ?? null),
+    passUrl: buildPassUrlForScreen(registrationId),
   });
 }

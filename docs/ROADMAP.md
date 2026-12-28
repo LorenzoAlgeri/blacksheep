@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione, due cause nuove, cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: deploy della PR #20, prova con un Gmail e un iCloud nuovi, poi accesso alla porta).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -152,11 +152,34 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       l'email "Sei in lista" dopo la conferma include il pass. **Non e' provato che Resend fallisca
       in produzione**: controllare in resend.com/emails le persone che hanno segnalato il problema
       (nessuna riga = non partita; "Delivered" = spam o promozioni) e il piano in /settings/usage.
-- [ ] Il bottone "ISCRIVITI" della newsletter (`register-from-email`) non manda nessuna email e la
-      pagina di arrivo promette un promemoria che nessun codice invia. Decisione di Lorenzo: mandare
-      l'email (consuma quota Resend) o correggere il testo.
-- [ ] "Gia' registrato" non rimanda il pass. Opzione sicura: rimandare l'email all'indirizzo
-      registrato (e' gia' aperto qui sopra come bottone sulla schermata "GIA' IN LISTA").
+- [x] **Il bottone della newsletter ora manda il pass** (2026-12-28, dopo le richieste di
+      assistenza della serata del 28/12). `register-from-email` registrava senza inviare nessuna
+      email, e la pagina prometteva un promemoria che nessun codice invia. Ora parte l'email col
+      pass e il pass si scarica subito dalla pagina (nell'URL c'e' il token firmato del pass, non
+      quello di disiscrizione). Invio in un solo punto: `src/lib/event-pass-email.ts`.
+      **Da fare: deploy.** Diagnosi sulle richieste reali: `docs/deploy/diagnosi-email-mancanti.sql`.
+- [x] **"Gia' registrato" rimanda il pass** all'indirizzo registrato (2026-12-28), al massimo una
+      volta ogni 10 minuti; il pass non torna mai nella risposta del form.
+- [x] **Chi era `pending` e ricompilava il form non riceveva niente** (2026-12-28): la riga viene
+      scritta prima dell'invio, quindi un invio fallito bloccava la persona per sempre con "controlla
+      la tua email". Ora `/api/subscribe` rimanda la conferma (massimo una ogni 10 minuti), e tutte
+      le email di conferma ritentano su 429 e 5xx (`src/lib/confirmation-mailer.ts`).
+- [x] **La richiesta di lista di chi non ha ancora confermato andava persa** (2026-12-28, trovata con
+      i dati della serata). `/api/events/register` rispondeva "conferma prima" senza scrivere nulla in
+      `pending_event_intents`, quindi dopo la conferma la persona restava fuori lista. Ora la
+      richiesta viene salvata prima di tutto il resto e `/api/confirm` la completa. **Da fare: deploy.**
+- [x] **Chi si iscriveva solo alla newsletter credeva di essere in lista** (2026-12-28): l'email di
+      conferma diceva "Manca solo un click per entrare nella lista" a tutti. Ora nomina la serata solo
+      se c'e' una richiesta in attesa; altrimenti dice che la lista e' un passo a parte, e la pagina
+      dopo la conferma offre la serata aperta con un click (`src/lib/events/fetchJoinableEvents.ts`,
+      esclude liste chiuse o piene). **Da fare: deploy.**
+- [ ] **Conferma consegnata ma mai cliccata**: e' il gruppo piu' numeroso (42 iscritti su 147 ancora in attesa,
+      4 delle 9 richieste di assistenza del 23-28/12). Resend le segna "delivered", quindi non e' un
+      problema di invio. Prima di toccare il codice: iscriversi con un Gmail e un iCloud nuovi e
+      guardare in che cartella arriva l'email.
+- [x] Tolta la promessa del promemoria da pagina, dialog ed email: nessun codice lo invia.
+- [ ] `register-from-email` non controlla capienza ne' chiusura iscrizioni, a differenza del form.
+      Trovato il 2026-12-28, non toccato.
 - [ ] Rate limiter in memoria (3/min su `register-and-subscribe`, 5/min su `register`, per IP e per
       istanza): cambiare le soglie solo se i log Vercel mostrano 429 reali (su Hobby i log durano
       1 ora: guardarli subito dopo un picco).
@@ -244,8 +267,8 @@ gira ancora `dpl_EHLR46aD`, quindi la PR #20 non e' online. Tutti i numeri sono 
   della newsletter (13,2%), con nessun invio. La PR #20 corregge questi 29.
 - **Chi ha scritto all'assistenza (9 persone in 7 giorni):** nessuno viene dal bottone. 4 non hanno
   mai confermato, 3 sono iscritti ma fuori da questa lista (2 avevano scritto il 23/12, per
-  un'altra serata), 2 hanno il pass consegnato ma avevano scritto prima di entrare in lista. Delle 6 persone cercate su Resend, tutte le email
-  risultano "delivered": accettate dal server di posta, che non vuol dire arrivate in Posta in arrivo.
+  un'altra serata), 2 hanno il pass consegnato ma avevano scritto prima di entrare in lista. Delle
+  6 persone cercate su Resend, tutte le email risultano "delivered": accettate dal server di posta, che non vuol dire arrivate in Posta in arrivo.
 - **Chi crede di essere in lista e non lo e':** 213 nuovi iscritti da quando la serata e' online,
   93 confermati e in lista, 64 confermati ma fuori lista, 52 mai confermati (di cui 43 senza
   richiesta di lista salvata).
@@ -253,22 +276,15 @@ gira ancora `dpl_EHLR46aD`, quindi la PR #20 non e' online. Tutti i numeri sono 
   nell'ultima ora di log (0; il resto della giornata non e' piu' disponibile su Hobby), link di
   conferma invalidati dal reinvio (il token non cambia mai), scadenza o capienza della serata.
 
-- [ ] **Richiesta di lista persa per chi non ha ancora confermato.** Chi e' `pending` e preme "Entra
-      in lista" riceve `pending_subscriber` da `api/events/register`, che non scrive in
-      `pending_event_intents`: quando conferma, resta fuori lista senza saperlo. [Probabile] Almeno 17 persone
-      per questa serata (hanno usato "Reinvia email", che esiste solo in quel percorso).
-      **La PR #20 non lo corregge.** Serve salvare la richiesta anche in quel ramo.
-- [ ] **Email di conferma "delivered" ma mai cliccate**: causa non provata, [Ipotesi] Spam o
-      Promozioni. Prova: iscriversi in produzione con un Gmail e un iCloud nuovi e annotare cartella
-      e ritardo. Non serve un deploy. Ne' la PR #20 ne' i due punti qui sopra e sotto lo risolvono.
-- [ ] **La conferma della newsletter sembra quella della lista.** L'email di `api/subscribe` dice
-      "Manca solo un click per entrare nella lista", bottone "ENTRA", "Un click e sei dentro", ma
-      iscrive solo alla newsletter. Da distinguere i due testi e, sulla pagina di conferma, offrire
-      l'ingresso nella lista della serata aperta.
-- [ ] **`spots/` non e' in `.vercelignore`** e pesa circa 800 MB senza `node_modules`: va esclusa
-      prima del prossimo `vercel deploy` dalla radice, che altrimenti la carica.
-- [ ] Prima di unire la PR #20: le modifiche locali a questo file vanno committate, perche' la PR
-      tocca le stesse righe (intestazione).
+Le correzioni sono i punti con data 2026-12-28 piu' sopra, nella stessa parte del file (PR #20,
+commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata sono [Probabile] almeno
+17: persone che hanno usato "Reinvia email", che esiste solo in quel percorso.
+
+- [ ] **Deploy della PR #20**, poi prova dal vivo con un Gmail e un iCloud nuovi: newsletter, "Entra
+      in lista" senza confermare, conferma. Risultato atteso: in lista e pass ricevuto. Annotare in
+      quale cartella arriva ogni email.
+- [ ] **`spots/` non e' in `.vercelignore`** e pesa circa 800 MB senza `node_modules`: `vercel deploy`
+      la carica (nel deploy del 2026-10-06 c'erano 400 suoi file). Da escludere.
 
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
@@ -287,9 +303,9 @@ gira ancora `dpl_EHLR46aD`, quindi la PR #20 non e' online. Tutti i numeri sono 
 - [x] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
 - [ ] Prova sul campo con due telefoni prima della serata: pass su un telefono, scanner sull'altro, modalita' aereo a meta' prova
 - [ ] Test E2E Playwright dello scanner (oggi coperto da test unitari e di componente)
-- [ ] **Accesso alla porta senza credenziali admin** (chiesto il 2026-12-28, in attesa della scelta di
-      Lorenzo). Oggi lo scanner sta dentro l'admin, e ogni API admin controlla solo che esista una
-      sessione, senza ruoli: un secondo utente vedrebbe anche export e invio newsletter. Proposta: un
+- [ ] **Accesso alla porta senza credenziali admin** (chiesto il 2026-12-28; Lorenzo ha scelto il link
+      per serata, lavoro separato dopo le email). Oggi lo scanner sta dentro l'admin, e ogni API admin controlla solo che esista una
+      sessione, senza ruoli: un secondo utente vedrebbe anche export e invio newsletter. Scelta: un
       link per serata, fuori da `/admin`, che apre solo lo scanner e scade da solo.
 - [ ] **Lo scanner non avvisa quando la sessione e' scaduta.** La sessione admin dura un'ora e
       `DoorScanner` ignora in silenzio una risposta non valida: gli ingressi restano sul telefono e

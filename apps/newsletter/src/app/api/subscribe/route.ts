@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { subscribeSchema } from "@/lib/validations";
 import { getSupabase } from "@/lib/supabase";
-import { getResend } from "@/lib/resend";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/client-ip";
-import { renderConfirmationEmail } from "@/lib/emails/confirmation";
+import { sendConfirmationEmail } from "@/lib/confirmation-mailer";
+import { sendWindow } from "@/lib/send-with-retry";
 import { optInRestartFields } from "@/lib/opt-in";
 
 export async function POST(request: NextRequest) {
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   // Check if subscriber already exists
   const { data: existing } = await supabase
     .from("subscribers")
-    .select("id, token, status")
+    .select("id, name, token, status")
     .eq("email", email)
     .single();
 
@@ -71,9 +71,34 @@ export async function POST(request: NextRequest) {
     return Response.json({ success: true });
   }
 
-  // If already pending, don't resend confirmation (prevents subscription bombing)
+  // One email per window for each address, whatever IP or instance the request
+  // comes from: Resend drops the ones that repeat the key (anti-bombing).
+  const sendConfirmation = (subscriber: { id: string; name: string | null; token: string }) =>
+    sendConfirmationEmail({
+      supabase,
+      subscriber: { ...subscriber, email },
+      idempotencyKey: `confirm/${subscriber.id}/${sendWindow()}`,
+      logTag: "SUBSCRIBE",
+    });
+  const emailFailed = () =>
+    Response.json({ error: "Errore nell'invio dell'email. Riprova." }, { status: 500 });
+
+  // Already pending: whoever fills the form again is someone the first email
+  // never reached (or never left: the row is written before the send), so send
+  // it again. The row stays as it is, except for the 14-day sunset clock: a new
+  // link must not die the same night.
   if (existing?.status === "pending") {
-    await timingNormalize();
+    if (!(await sendConfirmation(existing))) return emailFailed();
+
+    const { error: refreshError } = await supabase
+      .from("subscribers")
+      .update({ subscribed_at: optInRestartFields().subscribed_at })
+      .eq("id", existing.id)
+      .eq("status", "pending");
+    if (refreshError) {
+      // The email is already out: log (no address) and still answer ok.
+      console.error("[SUBSCRIBE] subscribed_at refresh error:", refreshError.message);
+    }
     return Response.json({ success: true });
   }
 
@@ -101,7 +126,7 @@ export async function POST(request: NextRequest) {
       },
       { onConflict: "email" },
     )
-    .select("token")
+    .select("id, name, token")
     .single();
 
   if (dbError) {
@@ -109,48 +134,7 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Errore interno. Riprova." }, { status: 500 });
   }
 
-  // Send confirmation email
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const confirmUrl = `${siteUrl}/api/confirm?token=${subscriber.token}`;
-  const unsubscribeUrl = `${siteUrl}/api/unsubscribe?token=${subscriber.token}`;
-
-  // Fetch dynamic config (tagline/venue) from site_config — pass raw values
-  // to renderConfirmationEmail; escaping is applied inside the renderer.
-  let tagline = "EVERY MONDAY";
-  let venue = "11 Clubroom · Corso Como · Milano";
-  try {
-    const { data: cfg } = await supabase
-      .from("site_config")
-      .select("tagline, venue")
-      .eq("id", "main")
-      .single();
-    if (cfg) {
-      tagline = cfg.tagline;
-      venue = cfg.venue;
-    }
-  } catch {
-    // fallback to defaults
-  }
-
-  const { error: emailError } = await getResend().emails.send({
-    from: process.env.RESEND_FROM_EMAIL ?? "BLACK SHEEP <noreply@blacksheep.community>",
-    replyTo: process.env.REPLY_TO_EMAIL ?? undefined,
-    to: email,
-    subject: "Conferma la tua iscrizione — BLACK SHEEP",
-    html: renderConfirmationEmail({
-      name,
-      confirmUrl,
-      unsubscribeUrl,
-      tagline,
-      venue,
-      siteUrl,
-    }),
-  });
-
-  if (emailError) {
-    console.error("[SUBSCRIBE] Resend error:", emailError);
-    return Response.json({ error: "Errore nell'invio dell'email. Riprova." }, { status: 500 });
-  }
+  if (!(await sendConfirmation(subscriber))) return emailFailed();
 
   return Response.json({ success: true });
 }

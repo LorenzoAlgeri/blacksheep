@@ -17,6 +17,8 @@ const { state } = vi.hoisted(() => ({
     intentInsertResponse: { error: null as unknown },
     registrationInsertResponse: { error: null as unknown } as { data?: unknown; error: unknown },
     registrationCountResponse: { count: 0 as number | null, error: null as unknown },
+    /** Row found when the person was already on the list. */
+    registrationResponse: { data: null as unknown },
     siteConfigResponse: { data: null as unknown, error: null as unknown },
     sendResponse: { error: null as unknown },
     /** One-shot responses served before sendResponse; an Error is thrown instead. */
@@ -65,7 +67,14 @@ vi.mock("@/lib/supabase", () => {
   };
   const registrationCountBuilder = {
     select: vi.fn(() => registrationCountBuilder),
-    eq: vi.fn(() => Promise.resolve(state.registrationCountResponse)),
+    // One .eq() is the capacity count; two and maybeSingle() is the row lookup.
+    eq: vi.fn(() =>
+      Object.assign(Promise.resolve(state.registrationCountResponse), {
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(() => Promise.resolve(state.registrationResponse)),
+        })),
+      }),
+    ),
   };
   const registrationInsertBuilder = {
     insert: vi.fn(() => ({
@@ -124,6 +133,7 @@ beforeEach(async () => {
     error: null,
   };
   state.registrationCountResponse = { count: 0, error: null };
+  state.registrationResponse = { data: null };
   state.siteConfigResponse = {
     data: { tagline: "EVERY MONDAY", venue: "11 Clubroom" },
     error: null,
@@ -653,5 +663,64 @@ describe("POST /api/events/register-and-subscribe — pass email to a confirmed 
     expect(state.sendOptions).toEqual([
       { idempotencyKey: `event-pass/${subscriberId}/${validEvent.id}` },
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The confirmation email is the first email a new person ever waits for: it
+// deserves the same retry the pass email already has.
+// ---------------------------------------------------------------------------
+describe("POST /api/events/register-and-subscribe — emails that must arrive", () => {
+  const rateLimited = { error: { statusCode: 429, name: "rate_limit_exceeded" } };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.eventResponse = { data: { ...validEvent, slug: "monday-club-night" }, error: null };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function submit(ip: string): Promise<Response> {
+    const pending = POST(makeRequest(validBody, ip));
+    await vi.runAllTimersAsync();
+    return pending;
+  }
+
+  it("retries a rate-limited confirmation email with one idempotency key", async () => {
+    state.upsertResponse = { data: { id: "sub-new", token: "tok-new" }, error: null };
+    state.sendQueue = [rateLimited];
+
+    const res = await submit("7.7.7.1");
+
+    expect(res.status).toBe(200);
+    expect(state.sendCalls).toHaveLength(2);
+    expect(state.sendOptions[0]).toEqual({ idempotencyKey: expect.any(String) });
+    expect(state.sendOptions[1]).toEqual(state.sendOptions[0]);
+  });
+
+  it("sends the pass again to a confirmed subscriber already on the list", async () => {
+    state.subscriberResponse = {
+      data: {
+        id: "sub-1",
+        name: "Mario",
+        status: "confirmed",
+        token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        gender: "male",
+        phone: "+393330000000",
+      },
+      error: null,
+    };
+    state.registrationInsertResponse = { data: null, error: { code: "23505" } };
+    state.registrationResponse = {
+      data: { id: "reg-9", registered_at: "2026-01-01T10:00:00.000Z" },
+    };
+
+    const body = await (await submit("7.7.7.2")).json();
+
+    expect(body).toMatchObject({ status: "already_registered", passEmailSent: true });
+    expect(state.sendCalls).toHaveLength(1);
   });
 });

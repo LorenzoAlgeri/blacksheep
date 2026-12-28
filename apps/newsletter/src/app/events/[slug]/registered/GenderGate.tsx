@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Gender } from "@/lib/validations";
 import { basePath } from "@/lib/base-path";
+import { PassDownload } from "./PassDownload";
 import { PhoneGate } from "./PhoneGate";
 
 const genderOptions: { value: Gender; label: string }[] = [
@@ -20,6 +21,7 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<"ok" | "already" | "error" | "phone" | null>(null);
+  const [passUrl, setPassUrl] = useState<string | null>(null);
 
   const showError = touched && !selected;
 
@@ -36,6 +38,7 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
       });
       const data = await res.json();
       if (res.ok) {
+        setPassUrl(data.passUrl ?? null);
         // A legacy subscriber can be missing both fields: the API answers with
         // the next one it needs, and we chain straight into the phone step.
         if (data.status === "phone_required") setResult("phone");
@@ -60,7 +63,10 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
         <p className="font-[family-name:var(--font-brand)] text-2xl tracking-wider text-bs-cream mb-2">
           CI SEI
         </p>
-        <p className="font-body text-sm text-bs-cream/60">Sei in lista. Ti aspettiamo alla data.</p>
+        <p className="font-body text-sm text-bs-cream/60">
+          Sei in lista. Ti mandiamo il pass anche via email.
+        </p>
+        {passUrl ? <PassDownload href={passUrl} /> : null}
       </div>
     );
   }
@@ -72,6 +78,7 @@ export function GenderGate({ token, eventSlug }: GenderGateProps) {
           GIÀ DENTRO
         </p>
         <p className="font-body text-sm text-bs-cream/60">Eri già in lista per questa data.</p>
+        {passUrl ? <PassDownload href={passUrl} /> : null}
       </div>
     );
   }

@@ -34,7 +34,11 @@ export async function GET(request: NextRequest) {
   }
 
   if (subscriber.status === "confirmed") {
-    return Response.redirect(new URL("/newsletter/confirm?already=true", request.url));
+    // With the token too: mail scanners often open the link before the person
+    // does, who then lands here and still needs a way onto the list.
+    return Response.redirect(
+      new URL(`/newsletter/confirm?already=true&token=${token}`, request.url),
+    );
   }
 
   // [SEC-001] Whitelist confirm path. Only 'pending' subscribers may flip
@@ -156,7 +160,7 @@ export async function GET(request: NextRequest) {
   }
 
   // The token travels on to the confirm page so it can offer the optional
-  // phone/Instagram step. It is the same token that was already in the URL the
+  // phone/Instagram step and one-click access to the open lists. It is the same token that was already in the URL the
   // person just clicked — no new exposure.
   const confirmParams = new URLSearchParams({ token });
   if (anyEventProcessed) confirmParams.set("event", "true");

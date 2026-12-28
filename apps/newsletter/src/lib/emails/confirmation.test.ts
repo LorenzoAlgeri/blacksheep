@@ -96,6 +96,29 @@ describe("renderConfirmationEmail", () => {
     expect(html).toContain("LORENZO, SEI DEI NOSTRI!");
   });
 
+  // On 2026-12-28 people who had only joined the newsletter read "un click per
+  // entrare nella lista", clicked, and turned up believing they were on the list.
+  it("does not promise the list to who only joined the newsletter", () => {
+    const html = renderConfirmationEmail(baseArgs);
+    expect(html).not.toMatch(/entrare nella lista/i);
+    expect(html).not.toMatch(/sei dentro/i);
+    expect(html).toContain("newsletter");
+    expect(html).toMatch(/serve anche la lista/i);
+  });
+
+  it("names the event, and says the click is what puts them on the list", () => {
+    const html = renderConfirmationEmail({ ...baseArgs, eventTitle: "Closing Party" });
+    expect(html).toContain("Closing Party");
+    expect(html).toMatch(/non sei ancora in lista/i);
+    expect(html).not.toMatch(/serve anche la lista/i);
+  });
+
+  it("escapes the event title to prevent XSS", () => {
+    const html = renderConfirmationEmail({ ...baseArgs, eventTitle: "<script>x</script>" });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
   // Gmail's app on iOS does not honour `color-scheme`: in its dark theme it
   // runs its own colour inversion over the message, and a background of pure
   // #000000 is exactly what it flips — which is how a black BLACK SHEEP email

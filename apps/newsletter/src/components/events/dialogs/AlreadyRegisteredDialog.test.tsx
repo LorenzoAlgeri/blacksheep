@@ -38,6 +38,17 @@ describe("AlreadyRegisteredDialog", () => {
     expect(screen.getByText(/15.*mag.*2026/i)).toBeInTheDocument();
   });
 
+  it("says where the pass went when it was sent again", () => {
+    render(<AlreadyRegisteredDialog {...baseProps} passEmailSent />);
+    expect(screen.getByText(/pass via email/i)).toBeInTheDocument();
+    expect(screen.getByText(/Spam/)).toBeInTheDocument();
+  });
+
+  it("promises no email when none was sent", () => {
+    render(<AlreadyRegisteredDialog {...baseProps} />);
+    expect(screen.queryByText(/via email/i)).toBeNull();
+  });
+
   it("calls onClose when 'Chiudi' is clicked", () => {
     const onClose = vi.fn();
     render(<AlreadyRegisteredDialog {...baseProps} onClose={onClose} />);

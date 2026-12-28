@@ -18,7 +18,8 @@ interface PendingConfirmationDialogProps {
 }
 
 /**
- * Shown when a user with `pending` status tries to register for an event.
+ * Shown when a user with `pending` status tries to register for an event. The
+ * request is already queued by /api/events/register: confirming completes it.
  * Owns its own resend-confirmation state machine (idle | sending | sent | error)
  * so the parent doesn't need to track per-dialog fetch lifecycle.
  *
@@ -73,8 +74,10 @@ export function PendingConfirmationDialog({
       <DialogHeader id={titleId}>CONFERMA L&rsquo;EMAIL</DialogHeader>
       <DialogContent id={descId}>
         <p className="mb-4">
-          Per evitare problemi di consegna, dobbiamo essere sicuri che la tua email funzioni
-          davvero. Hai un&rsquo;email di conferma in sospeso — controlla la posta.
+          La tua richiesta per la lista è salvata, ma{" "}
+          <strong className="text-bs-cream/70">non sei ancora in lista</strong>: manca la conferma
+          della tua email. Apri il messaggio che ti abbiamo mandato e clicca sul bottone, poi ti
+          arriva il pass.
         </p>
         <p className="mb-4 text-xs text-bs-cream/60">
           Se non la trovi: cerca in <strong className="text-bs-cream/70">Spam</strong> o{" "}
