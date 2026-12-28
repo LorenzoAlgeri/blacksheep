@@ -184,7 +184,7 @@ L'admin è protetto da NextAuth in src/app/admin/(dashboard)/layout.tsx.
 STEP DA SEGUIRE:
 
 1. CREARE TABELLA SUPABASE
-   Usa il MCP Supabase (se disponibile) o genera la migration SQL:
+   Usa il MCP Supabase (disponibile) o genera la migration SQL:
    ```sql
    CREATE TABLE IF NOT EXISTS site_config (
      id TEXT PRIMARY KEY DEFAULT 'main',

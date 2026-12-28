@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-10-06 (fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
+> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione, due cause nuove, cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: prova sul campo con due telefoni e controlli nei dashboard Resend/Vercel).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -46,7 +46,8 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       select senza fallback, quindi **i solleciti di conferma non sono mai partiti** — il pannello
       admin sopravvive solo grazie a un fallback a `select *`. Migration
       `20260919000000_subscribers_subscribed_at.sql`, con backfill da `created_at`.
-- [ ] Dopo il deploy, controllare che il cron dei follow-up giri davvero (Vercel → Logs, oppure i
+- [x] (Verificato il 2026-12-28 dai dati: 263 solleciti in 37 giorni, tutti nell'ora delle 10 UTC.)
+      Dopo il deploy, controllare che il cron dei follow-up giri davvero (Vercel → Logs, oppure i
       199 pending che iniziano a ricevere il sollecito). Se non parte, il problema e' un altro.
 
 - [x] **Le newsletter arrivavano solo a 1000 iscritti.** La query dei destinatari non paginava e
@@ -234,6 +235,41 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Solleciti di `send-followups` del 2026-10-06 (115 pending): **Lorenzo ha scelto di lasciare il
       cron attivo.**
 
+### Serata del 28/12/2026: chi non ha ricevuto l'email
+
+Verificato il 2026-12-28 alle 23:25 in sola lettura su Supabase, Resend e log Vercel. In produzione
+gira ancora `dpl_EHLR46aD`, quindi la PR #20 non e' online. Tutti i numeri sono di quell'ora.
+
+- **Chi e' in lista (220):** 191 dal modulo, con 190 pass consegnati e 1 in ritardo; 29 dal bottone
+  della newsletter (13,2%), con nessun invio. La PR #20 corregge questi 29.
+- **Chi ha scritto all'assistenza (9 persone in 7 giorni):** nessuno viene dal bottone. 4 non hanno
+  mai confermato, 3 sono iscritti ma fuori da questa lista (2 avevano scritto il 23/12, per
+  un'altra serata), 2 hanno il pass consegnato ma avevano scritto prima di entrare in lista. Delle 6 persone cercate su Resend, tutte le email
+  risultano "delivered": accettate dal server di posta, che non vuol dire arrivate in Posta in arrivo.
+- **Chi crede di essere in lista e non lo e':** 213 nuovi iscritti da quando la serata e' online,
+  93 confermati e in lista, 64 confermati ma fuori lista, 52 mai confermati (di cui 43 senza
+  richiesta di lista salvata).
+- Escluso: quota Resend (3.930 invii in un giorno, quindi non e' il piano Free), errori di invio
+  nell'ultima ora di log (0; il resto della giornata non e' piu' disponibile su Hobby), link di
+  conferma invalidati dal reinvio (il token non cambia mai), scadenza o capienza della serata.
+
+- [ ] **Richiesta di lista persa per chi non ha ancora confermato.** Chi e' `pending` e preme "Entra
+      in lista" riceve `pending_subscriber` da `api/events/register`, che non scrive in
+      `pending_event_intents`: quando conferma, resta fuori lista senza saperlo. [Probabile] Almeno 17 persone
+      per questa serata (hanno usato "Reinvia email", che esiste solo in quel percorso).
+      **La PR #20 non lo corregge.** Serve salvare la richiesta anche in quel ramo.
+- [ ] **Email di conferma "delivered" ma mai cliccate**: causa non provata, [Ipotesi] Spam o
+      Promozioni. Prova: iscriversi in produzione con un Gmail e un iCloud nuovi e annotare cartella
+      e ritardo. Non serve un deploy. Ne' la PR #20 ne' i due punti qui sopra e sotto lo risolvono.
+- [ ] **La conferma della newsletter sembra quella della lista.** L'email di `api/subscribe` dice
+      "Manca solo un click per entrare nella lista", bottone "ENTRA", "Un click e sei dentro", ma
+      iscrive solo alla newsletter. Da distinguere i due testi e, sulla pagina di conferma, offrire
+      l'ingresso nella lista della serata aperta.
+- [ ] **`spots/` non e' in `.vercelignore`** e pesa circa 800 MB senza `node_modules`: va esclusa
+      prima del prossimo `vercel deploy` dalla radice, che altrimenti la carica.
+- [ ] Prima di unire la PR #20: le modifiche locali a questo file vanno committate, perche' la PR
+      tocca le stesse righe (intestazione).
+
 ## Fase 0-bis — Perche' iscriversi (idea di Lorenzo, 2026-08-31)
 
 - [x] Micro-copy sotto il campo telefono: "Serve solo per avvisarti se cambia qualcosa la sera stessa"
@@ -251,6 +287,14 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
 - [ ] Prova sul campo con due telefoni prima della serata: pass su un telefono, scanner sull'altro, modalita' aereo a meta' prova
 - [ ] Test E2E Playwright dello scanner (oggi coperto da test unitari e di componente)
+- [ ] **Accesso alla porta senza credenziali admin** (chiesto il 2026-12-28, in attesa della scelta di
+      Lorenzo). Oggi lo scanner sta dentro l'admin, e ogni API admin controlla solo che esista una
+      sessione, senza ruoli: un secondo utente vedrebbe anche export e invio newsletter. Proposta: un
+      link per serata, fuori da `/admin`, che apre solo lo scanner e scade da solo.
+- [ ] **Lo scanner non avvisa quando la sessione e' scaduta.** La sessione admin dura un'ora e
+      `DoorScanner` ignora in silenzio una risposta non valida: gli ingressi restano sul telefono e
+      non arrivano al server. Da risolvere insieme all'accesso alla porta. Uso reale finora: 35
+      ingressi segnati in 7 serate, nessuno alle 23:25 del 28/12.
 
 **Done quando:** una serata vera viene fatta col telefono in mano, senza rete, e i numeri tornano.
 
@@ -323,6 +367,12 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 
 ## Parcheggio (idee valutate e messe da parte, con motivo)
 
+- **Firma di prodotto (interazioni e animazioni da Pixlpin)** — proposta del 2026-11-30 in
+  `docs/design/2026-11-30-firma/FIRMA.md`: 44 elementi su tre livelli (base, firma, grafica), quattro
+  ondate, 67 riferimenti reali di pixlpin.com. Lorenzo vuole questa firma in tutti i suoi progetti
+  (regola del 30/11/2026, skill `pixlpin-firma`). Fuori roadmap per ora: tocca tempi gia' approvati
+  (intro mascotte, entrata hero). Da promuovere quando Lorenzo decide, partendo dall'ondata 1 insieme
+  ai task aperti del dialog evento e della prova scanner.
 - **Sottodominio di invio `mail.blacksheep-community.com`** — messo da parte il 2026-09-19 dopo aver
   guardato il DNS reale. Il dominio principale e' gia' un dominio di invio Resend completo (DKIM
   `resend._domainkey`, return-path `send.` con MX amazonses e SPF, DMARC `p=none; sp=none`): il
@@ -336,3 +386,6 @@ Non è un'app da costruire: è archivio + AI + automazioni.
 - **Strada A (vendere audience ai brand)** — richiede media kit e numeri; il media kit si genera comunque in Fase 4.
 - **Aggiornare le dipendenze con vulnerabilita' note** — `npm audit` segnala 13 problemi in produzione, 2 critici (next-auth / @auth/core). Nessuno introdotto dal lavoro in corso; l'aggiornamento di next-auth beta va fatto a parte, con i suoi test.
 - **Strada B (merch)** — serve una lista 20–30k. Orizzonte 24–36 mesi.
+- **QR card A6 da porta e bancone ("ISCRIVITI · inquadra")** — scartata da Lorenzo il 2026-10-06 scegliendo i format per gli spot (`spots/BRIEF-V2.md` §10). Serve l'URL pubblico del sito e una stampa: da riprendere solo se il locale vuole materiale fisico.
+- **Loop 16:9 per gli schermi del locale** — non si sa se il locale ha schermi; costa poco una volta fatto il tutorial verticale (`spots/`), ma senza conferma e' lavoro a vuoto. Chiedere ai soci.
+- **Story settimanale, carosello "come funziona", copertine highlight Instagram** — scelti da Lorenzo il 2026-10-06 ma messi in coda dopo il tutorial e i due spot separati (`spots/BRIEF-V4-DUE-SPOT.md`). Non sono spariti: partono quando i tre video sono approvati.

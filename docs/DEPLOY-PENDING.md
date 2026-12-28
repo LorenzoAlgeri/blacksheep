@@ -37,7 +37,8 @@ Da eseguire **prima** del deploy del codice: il codice nuovo scrive su colonne c
       Rollback documentale: `.rollback_20260830000000_subscriber_contact_fields.sql`
       (attenzione: droppare le colonne cancella i numeri già raccolti).
 
-- [ ] `apps/newsletter/supabase/migrations/20260831000000_subscriber_sunset_status.sql`
+- [x] `apps/newsletter/supabase/migrations/20260831000000_subscriber_sunset_status.sql`
+      (applicata: il 2026-12-28 in produzione ci sono 448 iscritti `expired`)
       — **da confermare**: questa non aggiunge una colonna ma allarga un CHECK, quindi l'elenco
       delle colonne di produzione non dimostra che sia passata. Lo verifica la query qui sotto.
       — aggiunge il valore `expired` al CHECK di `subscribers.status` e l'indice per lo sweep

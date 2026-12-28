@@ -30,6 +30,10 @@ tecniche.
 
 - [ ] Chi controlla le persone all'ingresso: uno di voi, il personale del locale, i PR?
 - [ ] Con che telefono? Ne serve uno con la fotocamera libera per tutta la sera.
+- [ ] Il telefono e' vostro o e' quello personale di chi sta alla porta? Se e' personale, li' sopra
+      resta per la serata la lista degli ospiti: vi va bene che si vedano solo i nomi, senza email?
+- [ ] Quante persone controllano nello stesso momento, e quante entrate ci sono?
+- [ ] Chi manda l'accesso a chi sta alla porta, e quando: sempre la stessa persona ogni lunedi'?
 - [ ] **Android o iPhone?** Serve saperlo: oggi la lettura automatica del QR funziona su Chrome
       per Android. Se alla porta c'e' un iPhone dobbiamo aggiungere un pezzo (mezza giornata di
       lavoro), altrimenti si digita il codice a mano.

@@ -1,0 +1,52 @@
+# Vista dinamica di tutti i file .md di questo progetto (solo Obsidian).
+# Il filtro usa `this.file.folder`, cioè la cartella in cui si trova questo .base:
+# funziona sia se il vault è la cartella del progetto, sia se è una cartella superiore.
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'if(this.file.folder == "" || this.file.folder == "/", true, file.folder == this.file.folder || file.folder.startsWith(this.file.folder + "/"))'
+properties:
+  file.name:
+    displayName: Documento
+  file.folder:
+    displayName: Cartella
+  file.mtime:
+    displayName: Modificato
+  file.size:
+    displayName: Byte
+  note.type:
+    displayName: Tipo
+views:
+  - type: table
+    name: Tutti i documenti
+    order:
+      - file.name
+      - file.folder
+      - file.mtime
+      - file.size
+  - type: table
+    name: Per cartella
+    groupBy:
+      property: file.folder
+      direction: ASC
+    order:
+      - file.name
+      - file.mtime
+  - type: table
+    name: Modificati negli ultimi 30 giorni
+    filters:
+      and:
+        - 'file.mtime > now() - "30d"'
+    order:
+      - file.name
+      - file.folder
+      - file.mtime
+  - type: table
+    name: Indici
+    filters:
+      and:
+        - 'note.type == "project-index" || note.type == "project-subindex"'
+    order:
+      - file.name
+      - note.type
+      - file.folder
