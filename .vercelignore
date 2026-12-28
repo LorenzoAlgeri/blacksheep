@@ -53,3 +53,6 @@ node_modules
 /BIBBIA*.txt
 /guides
 /projects
+
+# Remotion video project: about 800 MB that the site does not use.
+/spots
