@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Aggiornato il 2026-12-29: PR #20 online e provata con Gmail. Tutto su `master`. Prossimo: pubblicare le correzioni del 29/12 e il sito, poi accesso alla porta).
+> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Aggiornato il 2026-12-29: PR #20 online e provata con Gmail. Tutto su `master`. Newsletter e sito ripubblicati. Prossimo: accesso alla porta).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -288,18 +288,16 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
       arrivo (casella che riceveva gia' le nostre email, quindi la cartella dice poco sui nuovi).
       iCloud non provato: Lorenzo non ha un indirizzo, puo' farlo uno dei soci.
 - [x] **Bottone del genere leggibile** (2026-12-29, `SubscribeForm.tsx`): l'opzione scelta e' piena e il
-      mouse non la spegne piu'. Visto in locale. Da mettere online.
+      mouse non la spegne piu'. Visto in locale. Online dal 2026-12-29.
 - [x] **Tutto su `master`** (2026-12-29, PR #18, avanzamento diretto). `master` non pubblica piu' da solo:
       `git.deploymentEnabled` nei due `vercel.json`, provato su un ramo usa e getta.
-- [ ] **`www.blacksheep-community.com/newsletter` risponde 404** (verificato il 2026-12-29): il sito online
-      e' fermo al 13/04/2026. La correzione e' su `master`: manca la pubblicazione del sito, comando in
-      `docs/DEPLOY-PENDING.md`. La pagina "Coming Soon" e' voluta (`middleware.ts`) e resta.
-- [ ] **Mettere online le correzioni del 29/12** (conferma per gli scaduti, bottone del genere) con
-      `scripts/deploy-prod.ps1`.
+- [x] **`www.blacksheep-community.com/newsletter` funziona** (2026-12-29): sito ripubblicato, prima 404.
+      La pagina "Coming Soon" e' voluta (`middleware.ts`) e resta.
+- [x] **Correzioni del 29/12 online** (`003ec58`): conferma per gli scaduti e bottone del genere.
 - [x] **Controlli GitHub tutti verdi** (2026-12-29): Ubuntu 24.04 per gli E2E, build del sito caricata
       davvero per Lighthouse, Node 24 come in produzione.
 - [x] **Chi e' "scaduto" e clicca la vecchia email di conferma ora viene confermato** (2026-12-29,
-      `api/confirm`). Prima riceveva un errore. Bloccati e disiscritti restano esclusi. Da mettere online.
+      `api/confirm`). Prima riceveva un errore. Bloccati e disiscritti restano esclusi. Online dal 2026-12-29.
 - [x] **Rami e PR vecchi chiusi** (2026-12-29): 17 PR Dependabot e i rami gia' compresi in `master`.
 - [ ] **Resti da decidere con Lorenzo**: `claude/fix-admin-login-cKfID` (uno script per la password admin),
       `backup/feat-blacksheep-list-old`, e le copie `blacksheep-mascot-trilemma` e `blacksheep-prod-tmp`,

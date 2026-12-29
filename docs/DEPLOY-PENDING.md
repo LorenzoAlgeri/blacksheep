@@ -15,8 +15,8 @@ Aggiornato: 2026-12-29. **Deploy eseguito il 2026-09-20 e di nuovo il 2026-10-06
 fix di scanner, form, cron, header ed email; poi `ba8af7c`: regione `dub1` e rewrite dei cron;
 poi `966c9e4`: re-iscrizione e `expire-pending` a blocchi, in produzione come
 `dpl_EHLR46aDyo32q2n5Xcj66qhuEGoH`; nessuna migrazione e nessuna variabile nuova), infine il
-2026-12-29 la PR #20 come `dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH`, in produzione ora; per annullarla:
-`vercel rollback https://blacksheep-nteb6nmw8-lorenzos-projects-0026e847.vercel.app`.
+2026-12-29 la PR #20 come `dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH`, e alle 11:24 UTC `dpl_4cxhAmVXKhVUtSZjy8fM5JdqsdZu` (`003ec58`), in produzione ora; per annullarla:
+`vercel rollback https://blacksheep-nkjq4em0f-lorenzos-projects-0026e847.vercel.app`.
 
 ---
 
@@ -185,10 +185,10 @@ Nessuna voce: la produzione è ferma alla versione precedente a Fase 0.
 ## Pubblicare il sito `apps/website` (dal 2026-12-29)
 
 `master` non pubblica piu' da solo e `scripts/deploy-prod.ps1` riguarda solo la newsletter. Il sito si
-pubblica promuovendo un'anteprima gia' costruita:
+pubblica promuovendo un'anteprima gia' costruita (fatto il 2026-12-29):
 
 ```powershell
-vercel promote https://blacksheep-website-mhqpnjr1d-lorenzos-projects-0026e847.vercel.app --scope lorenzos-projects-0026e847
+vercel promote <indirizzo dell'anteprima> --scope lorenzos-projects-0026e847
 ```
 
 Controllo dopo: `https://www.blacksheep-community.com/newsletter` deve rispondere 200 e la home deve

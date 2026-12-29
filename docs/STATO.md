@@ -8,11 +8,11 @@ Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): 
 
 ## Cosa funziona oggi
 
-- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH` (commit `91c8b75`, 2026-12-29 09:20 UTC), regione `dub1`, Node 24. Verificato il 2026-12-29: 503 file su 503 identici al commit, `spots/` non caricata, pagine pubbliche 200, cron senza credenziali 401. **Per tornare indietro:** `vercel rollback https://blacksheep-nteb6nmw8-lorenzos-projects-0026e847.vercel.app` (deploy del 2026-10-06, `966c9e4`).
+- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_4cxhAmVXKhVUtSZjy8fM5JdqsdZu` (commit `003ec58`, 2026-12-29 11:24 UTC), regione `dub1`. Contiene la PR #20, la conferma per gli scaduti e il bottone del genere leggibile. Verificato dal vivo: pagine 200, cron senza credenziali 401. **Per tornare indietro:** `vercel rollback https://blacksheep-nkjq4em0f-lorenzos-projects-0026e847.vercel.app` (deploy delle 09:20 UTC dello stesso giorno, `91c8b75`).
 - [Certo] Iscrizione con doppio opt-in, telefono e handle Instagram opzionali, invio newsletter a tutti i confermati (il tetto di 1000 righe di Supabase è risolto con `fetchAllRows`), solleciti di conferma, scadenza dei pending dopo 14 giorni.
 - [Certo] Lista eventi con registrazione, pass PDF con QR firmato HMAC, scanner nell'admin che decide offline, anti-passback, scrittura su `event_attendance`. Fase 0 e quasi tutta la Fase 1 della roadmap sono spuntate.
 - [Certo] Admin protetto da NextAuth v5 (un solo admin, dichiarato in roadmap), export CSV e XLSX, notifiche push (tabella `push_subscriptions`).
-- [Certo] Il sito `apps/website` è online su `www.blacksheep-community.com`, deploy del 2026-04-13 dal commit `8aaa577` di `master`. La pagina `/newsletter` di quel dominio risponde 404; la correzione è su `master`, non ancora online. La home mostra «Coming Soon» di proposito (`middleware.ts`, variabile `SITE_PREVIEW_PASSWORD`).
+- [Certo] Il sito `apps/website` è online su `www.blacksheep-community.com`, deploy `dpl_2NScVVeanMTFKzFi1D6WvusSQwaQ` del 2026-12-29. `/newsletter` su quel dominio ora risponde 200 (prima 404). La home mostra «Coming Soon» di proposito (`middleware.ts`, variabile `SITE_PREVIEW_PASSWORD`).
 - [Certo] `spots/` contiene un progetto Remotion con tutorial 3D da 45, 30 e 7 secondi e due spot da 30 secondi; la cronologia è in `spots/PROGRESS-V2.md`.
 
 ## Verifica del 2026-12-28 (sola lettura, ore 23:25)
@@ -46,7 +46,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 
 ## Prossimo passo
 
-`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Da mettere online: conferma per gli scaduti, bottone del genere, correzione del 404 del sito. Poi, come lavoro separato, il link per serata per chi sta alla porta.
+`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Prossimo lavoro, separato: il link per serata per chi sta alla porta.
 
 ## Come si avvia e dove gira
 
