@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { EventForm } from "@/components/admin/EventForm";
+import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
+
 export const metadata: Metadata = {
   title: "Modifica Evento — BLACK SHEEP Admin",
   robots: { index: false, follow: false },
@@ -23,6 +25,11 @@ type AdminEvent = {
 };
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
+  // Layout and page render in parallel: the layout redirect alone does not stop
+  // this page from streaming the event row to a visitor without a session.
+  const session = await auth();
+  if (!session) notFound();
+
   const { id } = await params;
   const supabase = getSupabase();
 
