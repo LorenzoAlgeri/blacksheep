@@ -41,13 +41,15 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // [SEC-001] Whitelist confirm path. Only 'pending' subscribers may flip
-  // to 'confirmed'. Any other state (blocked, unsubscribed, an unknown
+  // [SEC-001] Whitelist confirm path. Only 'pending' and 'expired' subscribers
+  // may flip to 'confirmed'. Expired means "never confirmed within 14 days"
+  // (lib/sunset.ts): clicking the link is the consent we were waiting for, only
+  // late. Any other state (blocked, unsubscribed, an unknown
   // future enum, NULL) is treated as an invalid token so that:
   //   - admin block decisions are preserved (blocked → not re-confirmed),
   //   - unsubscribed users don't silently re-confirm via a stale link,
   //   - any future status added to the schema fails closed by default.
-  if (subscriber.status !== "pending") {
+  if (subscriber.status !== "pending" && subscriber.status !== "expired") {
     return Response.redirect(new URL("/newsletter/?error=invalid", request.url));
   }
 

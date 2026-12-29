@@ -287,8 +287,8 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
       in lista nello stesso secondo della conferma, pass "delivered"; email di conferma in Posta in
       arrivo (casella che riceveva gia' le nostre email, quindi la cartella dice poco sui nuovi).
       iCloud non provato: Lorenzo non ha un indirizzo, puo' farlo uno dei soci.
-- [ ] **Bottone del genere poco leggibile** (`SubscribeForm.tsx`): la scelta selezionata si distingue
-      appena dall'altra, e col mouse sopra appare piu' spenta. Il dato si salva correttamente.
+- [x] **Bottone del genere leggibile** (2026-12-29, `SubscribeForm.tsx`): l'opzione scelta e' piena e il
+      mouse non la spegne piu'. Visto in locale. Da mettere online.
 - [ ] **Portare `feat/blacksheep-list` su `master`** (PR #18): dal 2026-12-29 si unisce senza conflitti
       (`d8cd14b`). Un push su `master` pubblica da solo newsletter e sito: serve l'ok di Lorenzo. Solo
       avanzamento diretto, mai squash. Il sito cambia in 3 file e si corregge il 404 qui sotto.
@@ -297,8 +297,8 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
 - [ ] **Due controlli GitHub rossi per configurazione, non per il codice**: E2E (la versione di Playwright
       non supporta `ubuntu-latest`, oggi 26.04) e Lighthouse (non trova `website-build`). Tipi, lint,
       test, build e ricerca segreti sono verdi.
-- [ ] **Chi e' "scaduto" e clicca la vecchia email di conferma riceve un errore** (`api/confirm`: accetta
-      solo `pending`). Al 2026-12-29 gli scaduti sono 452. Da decidere se farli confermare lo stesso.
+- [x] **Chi e' "scaduto" e clicca la vecchia email di conferma ora viene confermato** (2026-12-29,
+      `api/confirm`). Prima riceveva un errore. Bloccati e disiscritti restano esclusi. Da mettere online.
 - [ ] **Rami e PR vecchi da chiudere**, dopo l'ok di Lorenzo sull'elenco: 17 PR Dependabot di aprile, rami
       gia' contenuti, copie di lavoro con file non salvati (`blacksheep-mascot-trilemma`,
       `blacksheep-prod-tmp`). Gli aggiornamenti di sicurezza di Next stanno in `wt/deps-blacksheep`.

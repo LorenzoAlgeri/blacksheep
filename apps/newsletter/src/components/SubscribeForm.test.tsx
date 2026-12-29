@@ -24,6 +24,16 @@ describe("SubscribeForm", () => {
     expect(screen.getByRole("radio", { name: /Uomo/i })).toBeInTheDocument();
   });
 
+  it("fills the selected gender option, also while hovered", () => {
+    render(<SubscribeForm />);
+    const option = screen.getByText("Donna");
+    // Selected: solid cream with dark text, not a shade of the unselected look.
+    expect(option).toHaveClass("peer-checked:bg-bs-cream", "peer-checked:text-bs-black");
+    // Hover never touches the text: it would win over the selected colour.
+    expect(option.className).not.toContain("hover:text-");
+    expect(option).toHaveClass("peer-focus-visible:outline-2");
+  });
+
   it("blocks submit without gender selection", async () => {
     const user = userEvent.setup();
     render(<SubscribeForm />);

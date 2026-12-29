@@ -227,6 +227,18 @@ describe("GET /api/confirm", () => {
     expect(state.updateSpy).not.toHaveBeenCalled();
   });
 
+  it("confirms an expired subscriber who clicks the old confirmation link", async () => {
+    state.subscriberResult = {
+      data: { id: "s1", email: "a@b.com", status: "expired", token: VALID_TOKEN },
+      error: null,
+    };
+    state.intentsResult = { data: [], error: null };
+    const res = await GET(makeReq(VALID_TOKEN));
+    expect(locationOf(res)).toContain("/newsletter/confirm");
+    expect(locationOf(res)).not.toContain("error=");
+    expect(state.updateSpy).toHaveBeenCalledWith(expect.objectContaining({ status: "confirmed" }));
+  });
+
   it("confirms a pending subscriber and redirects to /newsletter/confirm (no intents)", async () => {
     state.subscriberResult = {
       data: { id: "s1", email: "a@b.com", status: "pending", token: VALID_TOKEN },

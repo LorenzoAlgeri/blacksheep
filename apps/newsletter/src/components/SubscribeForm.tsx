@@ -250,7 +250,7 @@ export function SubscribeForm({ hasOpenEvents = false }: SubscribeFormProps) {
           {genderOptions.map(({ value, label }) => (
             <label key={value} className="relative cursor-pointer">
               <input type="radio" value={value} className="sr-only peer" {...register("gender")} />
-              <span className="flex items-center justify-center px-2 py-1.5 border border-bs-cream/60 rounded-sm font-[family-name:var(--font-brand)] text-[9px] uppercase tracking-[0.18em] text-bs-cream/90 transition-all duration-150 peer-checked:border-bs-cream/50 peer-checked:text-bs-cream peer-checked:bg-bs-cream/5 hover:border-bs-cream/25 hover:text-bs-cream/60">
+              <span className="flex items-center justify-center px-2 py-1.5 border border-bs-cream/60 rounded-sm font-[family-name:var(--font-brand)] text-[9px] uppercase tracking-[0.18em] text-bs-cream/90 transition-colors duration-150 hover:border-bs-cream peer-checked:border-bs-cream peer-checked:bg-bs-cream peer-checked:text-bs-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-bs-cream">
                 {label}
               </span>
             </label>
