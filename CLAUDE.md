@@ -76,6 +76,7 @@ blacksheep/
 
 - Deploy manuale: `scripts/deploy-prod.ps1` dalla radice, che lancia `vercel deploy --prod --regions dub1`. Il flag `--regions` è necessario: `regions` in `vercel.json` da solo non è stato rispettato.
 - Le migrazioni SQL non partono con il deploy: si incollano a mano nell'editor di Supabase (`docs/deploy/migrazioni-prod.sql`). Le variabili d'ambiente di produzione stanno solo nel progetto Vercel; `.vercelignore` esclude i `.env` dal build.
+- `master` è il ramo principale e contiene tutto. Un push lì non pubblica niente (`git.deploymentEnabled` nei due `vercel.json`): il sito si pubblica a mano, vedi `docs/DEPLOY-PENDING.md`.
 - Sul sito, `apps/website/vercel.json` riscrive `/newsletter` verso il dominio della newsletter.
 
 ## Dove puoi lavorare

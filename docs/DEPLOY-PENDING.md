@@ -181,3 +181,15 @@ tutte nel dashboard (Settings, Functions, Function Region: Dublin).
 ## 6. Storico (già eseguito in produzione)
 
 Nessuna voce: la produzione è ferma alla versione precedente a Fase 0.
+
+## Pubblicare il sito `apps/website` (dal 2026-12-29)
+
+`master` non pubblica piu' da solo e `scripts/deploy-prod.ps1` riguarda solo la newsletter. Il sito si
+pubblica promuovendo un'anteprima gia' costruita:
+
+```powershell
+vercel promote https://blacksheep-website-mhqpnjr1d-lorenzos-projects-0026e847.vercel.app --scope lorenzos-projects-0026e847
+```
+
+Controllo dopo: `https://www.blacksheep-community.com/newsletter` deve rispondere 200 e la home deve
+mostrare ancora "Coming Soon". Per tornare indietro si promuove il deploy `dpl_5u5gp3sXanQTRZPAXJLPthpXR9gf`.
