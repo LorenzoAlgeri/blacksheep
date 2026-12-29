@@ -151,3 +151,30 @@ jobs:
         working-directory: apps/website
         env:
           CI: true
+
+  readable-pages:
+    name: Newsletter readable pages
+    # Pinned for the same reason as the job above.
+    runs-on: ubuntu-24.04
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium
+        working-directory: apps/newsletter
+
+      # Fake credentials only, set in the config: no secrets, no database.
+      - name: Check that public pages can be read
+        run: npm run test:readable
+        working-directory: apps/newsletter

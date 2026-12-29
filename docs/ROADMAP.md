@@ -332,7 +332,7 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
       finora: 35 ingressi segnati in 7 serate, nessuno alle 23:25 del 28/12.
 - [x] **Pagine nere: disiscrizione, 404 e errore** (trovato, corretto e online dal 2026-12-29).
       Il testo finiva sotto lo sfondo del sito: chi si disiscriveva non vedeva la conferma ne' il
-      bottone per cancellare i propri dati. Ora `e2e/readable-pages.spec.ts` misura se si legge.
+      bottone per cancellare i propri dati. Ora `e2e/readable-pages.spec.ts` misura se si legge. Gira su GitHub a ogni push (`npm run test:readable`, senza database).
 - [ ] Provare il link per la porta con un telefono vero, prima di una serata: Android e iPhone.
 
 **Done quando:** una serata vera viene fatta col telefono in mano, senza rete, e i numeri tornano.
