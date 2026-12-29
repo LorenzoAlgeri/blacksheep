@@ -8,8 +8,8 @@ Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): 
 
 ## Cosa funziona oggi
 
-- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_5Y83A7c5w1Z7djq4yTq6ZfevCJPC` (commit `73598c7`, 2026-12-29), regione `dub1`. Contiene la PR #20, la conferma per gli scaduti, il bottone del genere leggibile e l'area admin chiusa a chi non ha fatto il login. Verificato dal vivo: pagine pubbliche 200, ogni pagina admin senza login rimanda al login, API admin e cron 401. **Per tornare indietro:** `vercel rollback https://blacksheep-iwn5erzqp-lorenzos-projects-0026e847.vercel.app` (`003ec58`, ma riapre il difetto dell'area admin).
-- [Certo] **Costruito e non ancora online:** il link per la porta (`/newsletter/porta#codice`), gli avvisi dello scanner e le pagine nere corrette. Provato in locale con database finto e fotocamera finta, mai con un telefono vero.
+- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_tznNXfKVsNBXK4SnsC9ueQMGbQev` (commit `bf96cb8`, 2026-12-29 15:49 UTC), regione `dub1`. Contiene la PR #20, la conferma per gli scaduti, l'area admin chiusa a chi non ha fatto il login, il link per la porta e le pagine di disiscrizione, 404 ed errore leggibili. Verificato dal vivo: pagine pubbliche 200 e leggibili, admin senza login rimandato al login, API admin, porta e cron 401 senza credenziali. **Per tornare indietro:** `vercel rollback https://blacksheep-nlsagzm7j-lorenzos-projects-0026e847.vercel.app` (`73598c7`).
+- [Certo] **Link per la porta** (`/newsletter/porta#codice`): online, provato in locale con database finto e fotocamera finta. Mai provato con un telefono vero, né creato un link vero in produzione.
 - [Certo] Iscrizione con doppio opt-in, telefono e handle Instagram opzionali, invio newsletter a tutti i confermati (il tetto di 1000 righe di Supabase è risolto con `fetchAllRows`), solleciti di conferma, scadenza dei pending dopo 14 giorni.
 - [Certo] Lista eventi con registrazione, pass PDF con QR firmato HMAC, scanner nell'admin che decide offline, anti-passback, scrittura su `event_attendance`. Fase 0 e quasi tutta la Fase 1 della roadmap sono spuntate.
 - [Certo] Admin protetto da NextAuth v5 (un solo admin, dichiarato in roadmap), export CSV e XLSX, notifiche push (tabella `push_subscriptions`).
@@ -47,7 +47,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 
 ## Prossimo passo
 
-`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Il link per chi sta alla porta è costruito: va pubblicato e provato con un telefono vero prima di una serata.
+`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Il link per chi sta alla porta è online: va provato con un telefono vero prima di una serata.
 
 ## Come si avvia e dove gira
 

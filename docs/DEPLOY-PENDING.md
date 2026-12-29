@@ -15,12 +15,12 @@ Aggiornato: 2026-12-29. **Deploy eseguito il 2026-09-20 e di nuovo il 2026-10-06
 fix di scanner, form, cron, header ed email; poi `ba8af7c`: regione `dub1` e rewrite dei cron;
 poi `966c9e4`: re-iscrizione e `expire-pending` a blocchi, in produzione come
 `dpl_EHLR46aDyo32q2n5Xcj66qhuEGoH`; nessuna migrazione e nessuna variabile nuova), infine il
-2026-12-29 la PR #20 come `dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH`, alle 11:24 UTC `dpl_4cxhAmVXKhVUtSZjy8fM5JdqsdZu` (`003ec58`) e subito dopo `dpl_5Y83A7c5w1Z7djq4yTq6ZfevCJPC` (`73598c7`, area admin chiusa a chi non ha fatto il login), in produzione ora; per annullarla:
-`vercel rollback https://blacksheep-iwn5erzqp-lorenzos-projects-0026e847.vercel.app` (attenzione: riapre il difetto dell'area admin).
+2026-12-29 la PR #20 come `dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH`, alle 11:24 UTC `dpl_4cxhAmVXKhVUtSZjy8fM5JdqsdZu` (`003ec58`) e subito dopo `dpl_5Y83A7c5w1Z7djq4yTq6ZfevCJPC` (`73598c7`, area admin chiusa a chi non ha fatto il login), infine alle 15:49 UTC
+`dpl_tznNXfKVsNBXK4SnsC9ueQMGbQev` (`bf96cb8`: link per la porta, pagine di disiscrizione, 404 ed errore leggibili; nessuna
+migrazione, nessuna variabile nuova), in produzione ora; per annullarla:
+`vercel rollback https://blacksheep-nlsagzm7j-lorenzos-projects-0026e847.vercel.app`.
 
-**Da pubblicare:** il link per la porta e le pagine nere (disiscrizione, 404, errore). Nessuna migrazione,
-nessuna variabile nuova: usa `QR_SIGNING_SECRET`, che c'e' gia'. Cambiare quella chiave spegne tutti i
-link e tutti i pass gia' mandati.
+Il link per la porta usa `QR_SIGNING_SECRET`: cambiare quella chiave spegne tutti i link e tutti i pass gia' mandati.
 
 ---
 

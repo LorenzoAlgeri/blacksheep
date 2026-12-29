@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Aggiornato il 2026-12-29: PR #20 online e provata con Gmail. Tutto su `master`. Newsletter e sito ripubblicati. Area admin chiusa a chi non ha fatto il login. Costruito il link per la porta, da pubblicare).
+> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Aggiornato il 2026-12-29: PR #20 online e provata con Gmail. Tutto su `master`. Newsletter e sito ripubblicati. Area admin chiusa a chi non ha fatto il login. Online il link per la porta; manca la prova con un telefono vero).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -322,15 +322,15 @@ commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata son
 - [x] Scrittura su `event_attendance` (tabella già esistente) + fallback spunta manuale già presente
 - [ ] Prova sul campo con due telefoni prima della serata: pass su un telefono, scanner sull'altro, modalita' aereo a meta' prova
 - [ ] Test E2E Playwright dello scanner (oggi coperto da test unitari e di componente)
-- [x] **Accesso alla porta senza credenziali admin** (chiesto il 2026-12-28, costruito il 2026-12-29,
-      **da pubblicare**). Nella pagina iscritti della serata il riquadro "Chi sta alla porta" crea un
+- [x] **Accesso alla porta senza credenziali admin** (chiesto il 2026-12-28, costruito e
+      online dal 2026-12-29). Nella pagina iscritti della serata il riquadro "Chi sta alla porta" crea un
       link firmato: apre solo lo scanner di quella serata, mostra i nomi e mai le email, scade 12 ore
       dopo l'ora di fine scelta dall'admin (proposta 05:00). Si spegne prima archiviando la serata.
       Nessuna migrazione. Progetto: `docs/superpowers/specs/2026-12-29-link-porta-design.md`.
-- [x] **Lo scanner non avvisava quando il server rifiutava gli ingressi** (2026-12-29, da pubblicare).
+- [x] **Lo scanner non avvisava quando il server rifiutava gli ingressi** (online dal 2026-12-29).
       Ora lo dice, riprova da solo e, se la sessione admin e' scaduta, porta al login. Uso reale
       finora: 35 ingressi segnati in 7 serate, nessuno alle 23:25 del 28/12.
-- [x] **Pagine nere: disiscrizione, 404 e errore** (trovato e corretto il 2026-12-29, da pubblicare).
+- [x] **Pagine nere: disiscrizione, 404 e errore** (trovato, corretto e online dal 2026-12-29).
       Il testo finiva sotto lo sfondo del sito: chi si disiscriveva non vedeva la conferma ne' il
       bottone per cancellare i propri dati. Ora `e2e/readable-pages.spec.ts` misura se si legge.
 - [ ] Provare il link per la porta con un telefono vero, prima di una serata: Android e iPhone.

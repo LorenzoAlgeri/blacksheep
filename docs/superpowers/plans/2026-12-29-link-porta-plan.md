@@ -12,4 +12,5 @@ Progetto: `docs/superpowers/specs/2026-12-29-link-porta-design.md`. Ogni passo p
 - [x] Bottone "Link per la porta" nella pagina iscritti della serata.
 - [x] Prova in locale con link valido, scaduto, manomesso, di un'altra serata e con serata archiviata.
 - [x] Trovato per strada: disiscrizione, 404 ed errore si vedevano nere. Corrette, con test sui pixel.
-- [ ] Pubblicazione (decide Lorenzo) e prova con un telefono vero.
+- [x] Pubblicazione il 2026-12-29 (`bf96cb8`).
+- [ ] Prova con un telefono vero.
