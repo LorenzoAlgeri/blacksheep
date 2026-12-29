@@ -8,7 +8,8 @@ Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): 
 
 ## Cosa funziona oggi
 
-- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_4cxhAmVXKhVUtSZjy8fM5JdqsdZu` (commit `003ec58`, 2026-12-29 11:24 UTC), regione `dub1`. Contiene la PR #20, la conferma per gli scaduti e il bottone del genere leggibile. Verificato dal vivo: pagine 200, cron senza credenziali 401. **Per tornare indietro:** `vercel rollback https://blacksheep-nkjq4em0f-lorenzos-projects-0026e847.vercel.app` (deploy delle 09:20 UTC dello stesso giorno, `91c8b75`).
+- [Certo] La newsletter è in produzione su Vercel, deploy `dpl_5Y83A7c5w1Z7djq4yTq6ZfevCJPC` (commit `73598c7`, 2026-12-29), regione `dub1`. Contiene la PR #20, la conferma per gli scaduti, il bottone del genere leggibile e l'area admin chiusa a chi non ha fatto il login. Verificato dal vivo: pagine pubbliche 200, ogni pagina admin senza login rimanda al login, API admin e cron 401. **Per tornare indietro:** `vercel rollback https://blacksheep-iwn5erzqp-lorenzos-projects-0026e847.vercel.app` (`003ec58`, ma riapre il difetto dell'area admin).
+- [Certo] **Costruito e non ancora online:** il link per la porta (`/newsletter/porta#codice`), gli avvisi dello scanner e le pagine nere corrette. Provato in locale con database finto e fotocamera finta, mai con un telefono vero.
 - [Certo] Iscrizione con doppio opt-in, telefono e handle Instagram opzionali, invio newsletter a tutti i confermati (il tetto di 1000 righe di Supabase è risolto con `fetchAllRows`), solleciti di conferma, scadenza dei pending dopo 14 giorni.
 - [Certo] Lista eventi con registrazione, pass PDF con QR firmato HMAC, scanner nell'admin che decide offline, anti-passback, scrittura su `event_attendance`. Fase 0 e quasi tutta la Fase 1 della roadmap sono spuntate.
 - [Certo] Admin protetto da NextAuth v5 (un solo admin, dichiarato in roadmap), export CSV e XLSX, notifiche push (tabella `push_subscriptions`).
@@ -38,15 +39,15 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 - Cron `send-scheduled`: il claim `sent = true` avviene prima di leggere gli iscritti.
 - Fasi 2-5 non iniziate (segmentazione, drop, automazioni AI, galleria foto). Fase 6 (multi-tenancy) bloccata finché non ci sono 10 conversazioni di validazione prezzo.
 - Domande ai soci in `docs/DOMANDE-PER-IL-TEAM.md` (aggiornato al 2026-08-31), sezione risposte vuota.
-- Test E2E Playwright dello scanner assenti.
+- Test E2E Playwright dello scanner assenti nel progetto (la prova del 2026-12-29 sul link per la porta e' stata fatta con uno script a parte).
+- **Attenzione:** `npm run test:e2e` in locale scrive dati di prova nel database indicato in `.env.local`. Prima di lanciarlo controlla che non sia quello di produzione.
 - Sicurezza: 9 Medium e 9 Low/Info del security audit del 2026-05-05 senza conferma di chiusura; `npm audit` segnalava 13 problemi, 2 critici (next-auth / @auth/core), messi in Parcheggio.
 - Stato del repo (letto il 2026-11-26): ramo `feat/blacksheep-list`, ultimo commit `f6b33b4` del 2026-10-06. Non tracciati o modificati: `spots/` (non tracciata per scelta dichiarata in `spots/PLAN-V2.md`), `_INDEX.md`, `_INDEX.base`, e modifiche a `.claude/launch.json`, `.gitignore`, `CLAUDE.md`, `PROMPT-BLACKSHEEP-REDESIGN.md`, `docs/ROADMAP.md`. Il contenuto di queste modifiche non è stato esaminato.
-- `.github/workflows/ci.yml` usa Node 20 mentre `package.json` dichiara `engines.node: 24.x`. [Probabile] CI e produzione non sono allineate.
 - Iscritti al 2026-12-29 [Certo]: 4753 righe, cioè 3987 confermati, 452 scaduti, 121 disiscritti, 107 bloccati, 86 in attesa. Nessun automatismo cancella iscritti: cambia solo lo stato.
 
 ## Prossimo passo
 
-`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Prossimo lavoro, separato: il link per serata per chi sta alla porta.
+`master` contiene tutto il lavoro e non pubblica da solo: il deploy resta manuale per newsletter e sito. Il link per chi sta alla porta è costruito: va pubblicato e provato con un telefono vero prima di una serata.
 
 ## Come si avvia e dove gira
 
@@ -63,7 +64,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 
 ## Mappa del codice
 
-- `apps/newsletter/` — Next.js 16, React 19, Tailwind 4. `src/app/` ha le pagine `admin` (con `(dashboard)` e `login`), `confirm`, `events`, `pass`, `privacy`, `unsubscribe`; `src/app/api/` ha `admin`, `auth`, `config`, `confirm`, `contact-help`, `cron`, `events`, `health`, `newsletter`, `push`, `subscribe`, `subscribers`, `unsubscribe`, `webhooks`. `src/lib/` ha `auth.ts`, `supabase.ts`, `resend.ts`, `send-batch.ts`, `email-campaign.ts`, `origin-check.ts`, `base-path.ts`, `qr-token.ts`, `event-pass.ts`, `fetch-all-rows.ts`, `contact-fields.ts`. Test con vitest e Playwright (`e2e/`). Dipendenze chiave: Supabase, Resend, next-auth beta, exceljs, pdf-lib, qrcode, jsqr, web-push, GSAP, react-hook-form, zod.
+- `apps/newsletter/` — Next.js 16, React 19, Tailwind 4. `src/app/` ha le pagine `admin` (con `(dashboard)` e `login`), `confirm`, `events`, `pass`, `porta`, `privacy`, `unsubscribe`; `src/app/api/` ha `admin`, `auth`, `config`, `confirm`, `contact-help`, `cron`, `door`, `events`, `health`, `newsletter`, `push`, `subscribe`, `subscribers`, `unsubscribe`, `webhooks`. `src/lib/` ha `auth.ts`, `supabase.ts`, `resend.ts`, `send-batch.ts`, `email-campaign.ts`, `origin-check.ts`, `base-path.ts`, `qr-token.ts`, `event-pass.ts`, `fetch-all-rows.ts`, `contact-fields.ts`. Test con vitest e Playwright (`e2e/`). Dipendenze chiave: Supabase, Resend, next-auth beta, exceljs, pdf-lib, qrcode, jsqr, web-push, GSAP, react-hook-form, zod.
 - `apps/website/` — Next.js, sito single-page, GSAP, Lenis, Three.js; test vitest e Playwright.
 - `packages/shared/` — `BSLogo.tsx`, `brand.ts`, `design-system.css` (pacchetto `@blacksheep/shared`).
 - `spots/` — progetto Remotion separato (`src/Root.tsx`, `src/kit`, `src/spots`, `scripts/`); documenti BRIEF-V2, BRIEF-V3, BRIEF-V4-DUE-SPOT, PLAN-V2, PROGRESS-V2, FLUSSI-UTENTE, HIGGSFIELD-REEL.

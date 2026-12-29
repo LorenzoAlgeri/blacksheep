@@ -24,25 +24,25 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 const VERSION = "BS1";
 const SIGNATURE_BYTES = 12;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type CheckinTokenResult =
   | { valid: true; registrationId: string }
   | { valid: false; reason: "malformed" | "bad_signature" };
 
-function toBase64Url(buf: Buffer): string {
+export function toBase64Url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64Url(value: string): Buffer {
+export function fromBase64Url(value: string): Buffer {
   return Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 }
 
-function uuidToBuffer(uuid: string): Buffer {
+export function uuidToBuffer(uuid: string): Buffer {
   return Buffer.from(uuid.replace(/-/g, ""), "hex");
 }
 
-function bufferToUuid(buf: Buffer): string {
+export function bufferToUuid(buf: Buffer): string {
   const hex = buf.toString("hex");
   return [
     hex.slice(0, 8),

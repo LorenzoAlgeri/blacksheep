@@ -1,10 +1,7 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
-import { signCheckinToken } from "@/lib/qr-token";
-import type { GuestEntry } from "@/lib/checkin-scan";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { tallyEventCounts } from "@/lib/registration-counts";
+import { loadGuestList } from "@/lib/guest-list";
 
 /**
  * GET /api/admin/events/[id]/guestlist — the list the door app downloads
@@ -26,15 +23,6 @@ import { tallyEventCounts } from "@/lib/registration-counts";
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
-
-type RegistrationRow = {
-  id: string;
-  subscriber_id: string;
-  subscriber: { name: string | null; gender: string | null; email: string | null } | null;
-};
-
-/** Postgres rejects an `in` list that makes the URL too long. */
-const ID_CHUNK = 200;
 
 export async function GET(_request: NextRequest, ctx: RouteContext) {
   const session = await auth();
@@ -61,78 +49,13 @@ export async function GET(_request: NextRequest, ctx: RouteContext) {
     return Response.json({ error: "Evento non trovato" }, { status: 404 });
   }
 
-  // Paged: a sold-out night can pass the 1000-row cap, and a truncated list
-  // turns a guest who is on it into "NON IN LISTA" at the door.
-  const { data: registrationRows, error } = await fetchAllRows((from, to) =>
-    supabase
-      .from("list_event_registrations")
-      .select("id, subscriber_id, subscriber:subscribers(name, gender, email)")
-      .eq("event_id", id)
-      .range(from, to),
-  );
-  const registrations = registrationRows as unknown as RegistrationRow[];
-
-  if (error) {
-    console.error("[GUESTLIST] Registrations error:", error.message);
-    return Response.json({ error: "Errore database" }, { status: 500 });
-  }
-
-  const { data: attendance } = await fetchAllRows<{ subscriber_id: string; attended_at: string }>(
-    (from, to) =>
-      supabase
-        .from("event_attendance")
-        .select("subscriber_id, attended_at")
-        .eq("event_id", id)
-        .range(from, to),
-  );
-
-  const attendedBySubscriber = new Map(
-    attendance.map((row) => [row.subscriber_id, row.attended_at]),
-  );
-
-  // How many nights each of tonight's guests has behind them. Counted over ALL
-  // events, not this one, which is why these queries have no event filter.
-  //
-  // A failure here must not cost the door its guest list: the counts are
-  // context, the list is the job. On error the map stays null and the panel
-  // shows nothing instead of a confident "0", which would read as "first time
-  // here" for a regular.
-  const subscriberIds = [...new Set(registrations.map((r) => r.subscriber_id).filter(Boolean))];
-
-  async function countAcrossAllEvents(table: string): Promise<Map<string, number> | null> {
-    const rows: { subscriber_id: string | null }[] = [];
-    for (let i = 0; i < subscriberIds.length; i += ID_CHUNK) {
-      const chunk = subscriberIds.slice(i, i + ID_CHUNK);
-      const { data, error: countError } = await fetchAllRows<{ subscriber_id: string | null }>(
-        (from, to) =>
-          supabase.from(table).select("subscriber_id").in("subscriber_id", chunk).range(from, to),
-      );
-      if (countError) {
-        console.error(`[GUESTLIST] ${table} history error:`, countError.message);
-        return null;
-      }
-      rows.push(...data);
-    }
-    return tallyEventCounts(rows);
-  }
-
-  const [registrationCounts, attendanceCounts] = await Promise.all([
-    countAcrossAllEvents("list_event_registrations"),
-    countAcrossAllEvents("event_attendance"),
-  ]);
-
-  const guests: GuestEntry[] = registrations.map((row) => ({
-    registrationId: row.id,
-    token: signCheckinToken(row.id, signingSecret),
-    name: row.subscriber?.name ?? null,
-    gender: row.subscriber?.gender ?? null,
-    email: row.subscriber?.email ?? null,
-    registrationsCount: registrationCounts
-      ? (registrationCounts.get(row.subscriber_id) ?? 0)
-      : null,
-    attendanceCount: attendanceCounts ? (attendanceCounts.get(row.subscriber_id) ?? 0) : null,
-    attendedAt: attendedBySubscriber.get(row.subscriber_id) ?? null,
-  }));
+  const guests = await loadGuestList({
+    supabase,
+    eventId: id,
+    secret: signingSecret,
+    detail: "full",
+  });
+  if (!guests) return Response.json({ error: "Errore database" }, { status: 500 });
 
   return Response.json(
     {

@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { basePath } from "@/lib/base-path";
+import { DoorLinkPanel } from "@/components/admin/DoorLinkPanel";
 import { RegistrationsTable } from "@/components/admin/RegistrationsTable";
 import type { RegistrationRow } from "@/components/admin/RegistrationsTable";
 import { calculateStats } from "@/lib/registration-stats";
@@ -201,6 +202,7 @@ export default async function EventRegistrationsPage({ params, searchParams }: P
         >
           Ingressi con il QR
         </Link>
+        <DoorLinkPanel eventId={id} />
       </div>
 
       <RegistrationsTable

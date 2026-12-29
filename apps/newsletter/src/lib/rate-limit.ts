@@ -117,5 +117,13 @@ export const rateLimitContactUpdate = createRateLimiter({
   maxRequests: 5,
 });
 
+// /api/door/checkin: 300 per minute per IP. The scanner sends one request per
+// guest and every phone at the door shares the venue's wifi, so this only stops
+// a runaway client. Guessing a door link is stopped by its signature, not here.
+export const rateLimitDoorCheckin = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 300,
+});
+
 export { createRateLimiter };
 export type { RateLimiterConfig, RateLimiter };

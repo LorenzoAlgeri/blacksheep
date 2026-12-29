@@ -27,10 +27,25 @@ import {
  * cannot help.
  */
 
+/** Why a door link stopped working. The same codes the /api/door routes send. */
+export type DoorRefusal = "invalid" | "expired" | "closed";
+const DOOR_REFUSALS: readonly string[] = ["invalid", "expired", "closed"] satisfies DoorRefusal[];
+
 type Props = {
+  /** The night. With a door link, any key that is stable for the same night. */
   eventId: string;
   eventTitle: string;
+  /** Set when the scanner was opened from a door link instead of the admin. */
+  doorToken?: string;
+  /** The link is over: `pending` entries are still on this phone. */
+  onRefused?: (reason: DoorRefusal, pending: number) => void;
 };
+
+/** What stands between the entries on this phone and the server. */
+type SyncProblem = "retrying" | "session";
+
+const RETRY_FIRST_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
 
 type ScanFeedback = {
   status: ScanResult["status"];
@@ -65,6 +80,10 @@ function writeStored(key: string, value: unknown): void {
     // A full or disabled storage must not stop the door: the shift continues
     // in memory, the queue just does not survive a reload.
   }
+}
+
+function authHeader(doorToken: string | undefined): Record<string, string> {
+  return doorToken ? { Authorization: `Bearer ${doorToken}` } : {};
 }
 
 const FEEDBACK_COPY: Record<ScanResult["status"], { label: string; tone: string }> = {
@@ -122,11 +141,15 @@ function GuestCard({ guest, onClose }: { guest: GuestEntry; onClose: () => void 
   );
 }
 
-export function DoorScanner({ eventId, eventTitle }: Props) {
+export function DoorScanner({ eventId, eventTitle, doorToken, onRefused }: Props) {
   const manualFieldId = useId();
+  const api = doorToken ? `${basePath}/api/door` : `${basePath}/api/admin/events/${eventId}`;
 
   const [guests, setGuests] = useState<GuestEntry[]>([]);
+  const [title, setTitle] = useState(eventTitle);
   const [listError, setListError] = useState<string | null>(null);
+  const [syncProblem, setSyncProblem] = useState<SyncProblem | null>(null);
+  const [failedSyncs, setFailedSyncs] = useState(0);
   const [scannedNow, setScannedNow] = useState<Set<string>>(() => new Set());
   const [queue, setQueue] = useState<QueuedScan[]>([]);
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
@@ -149,6 +172,11 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
   const index = useMemo(() => buildGuestIndex(guests), [guests]);
   const indexRef = useRef(index);
   const { pending } = summarizeQueue(queue);
+  const queueRef = useRef(queue);
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
 
   useEffect(() => {
     indexRef.current = index;
@@ -170,19 +198,49 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
     setScannedNow(new Set(inside));
   }, [eventId]);
 
+  /** Handles an answer that no retry will change. True when it was one. */
+  const refused = useCallback(
+    async (res: Response): Promise<boolean> => {
+      if (doorToken) {
+        const body = (await res.json().catch(() => null)) as { code?: string } | null;
+        if (!body?.code || !DOOR_REFUSALS.includes(body.code)) return false;
+        // The names go with the link. The entries stay: a new link for the same
+        // night, opened on this phone, still sends them.
+        writeStored(storageKey(eventId, "list"), []);
+        const left = readStored<QueuedScan[]>(storageKey(eventId, "queue"), []).length;
+        onRefused?.(body.code as DoorRefusal, left);
+        return true;
+      }
+      if (res.status !== 401) return false;
+      setSyncProblem("session");
+      return true;
+    },
+    [doorToken, eventId, onRefused],
+  );
+
   const refreshList = useCallback(async () => {
     try {
-      const res = await fetch(`${basePath}/api/admin/events/${eventId}/guestlist`);
-      if (!res.ok) throw new Error(String(res.status));
-      const json = (await res.json()) as { guests: GuestEntry[] };
+      const res = await fetch(`${api}/guestlist`, { headers: authHeader(doorToken) });
+      if (!res.ok) {
+        if (doorToken && (await refused(res))) return;
+        throw new Error(String(res.status));
+      }
+      const json = (await res.json()) as { event?: { title?: string }; guests: GuestEntry[] };
       setGuests(json.guests);
+      if (json.event?.title) setTitle(json.event.title);
       writeStored(storageKey(eventId, "list"), json.guests);
       setListError(null);
     } catch {
       // Offline with a list already on the device is the normal case at 1am.
-      setListError("Lista non aggiornata: sto usando quella salvata sul telefono.");
+      // Without one, every guest would read "NON È IN LISTA": say so.
+      const saved = readStored<GuestEntry[]>(storageKey(eventId, "list"), []);
+      setListError(
+        saved.length > 0
+          ? "Lista non aggiornata: sto usando quella salvata sul telefono."
+          : "Lista non scaricata: finché manca, tutti risultano fuori lista. Controlla la rete e tocca «Aggiorna la lista».",
+      );
     }
-  }, [eventId]);
+  }, [api, doorToken, eventId, refused]);
 
   useEffect(() => {
     void refreshList();
@@ -194,12 +252,18 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
       if (current.length === 0 || syncingRef.current) return;
       syncingRef.current = true;
       try {
-        const res = await fetch(`${basePath}/api/admin/events/${eventId}/checkin`, {
+        const res = await fetch(`${api}/checkin`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeader(doorToken) },
           body: JSON.stringify({ scans: current }),
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!(await refused(res))) setSyncProblem("retrying");
+          setFailedSyncs((count) => count + 1);
+          return;
+        }
+        setSyncProblem(null);
+        setFailedSyncs(0);
         const json = (await res.json()) as { results: ScanVerdict[] };
         setQueue((queued) => {
           const next = dropSyncedScans(queued, json.results ?? []);
@@ -207,18 +271,28 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
           return next;
         });
       } catch {
-        // Still offline: the queue stays put and the next scan retries.
+        // Still offline: the queue stays put and is sent again below.
+        setSyncProblem("retrying");
+        setFailedSyncs((count) => count + 1);
       } finally {
         syncingRef.current = false;
       }
     },
-    [eventId],
+    [api, doorToken, eventId, refused],
   );
 
   useEffect(() => {
     if (queue.length === 0) return;
     void syncQueue(queue);
   }, [queue, syncQueue]);
+
+  // The last guest of the night has nobody after them to trigger another try.
+  useEffect(() => {
+    if (failedSyncs === 0) return;
+    const delay = Math.min(RETRY_FIRST_MS * 2 ** (failedSyncs - 1), RETRY_MAX_MS);
+    const timer = setTimeout(() => void syncQueue(queueRef.current), delay);
+    return () => clearTimeout(timer);
+  }, [failedSyncs, syncQueue]);
 
   useEffect(() => {
     const onOnline = () => void syncQueue(queue);
@@ -334,7 +408,7 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-[family-name:var(--font-brand)] text-lg tracking-wider text-bs-cream">
-          {eventTitle}
+          {title}
         </h1>
         <p className="font-body text-xs text-bs-cream/50">
           {guests.length} in lista · {insideCount} entrati
@@ -345,6 +419,27 @@ export function DoorScanner({ eventId, eventTitle }: Props) {
       {listError && (
         <p className="font-body text-xs text-amber-300" role="alert">
           {listError}
+        </p>
+      )}
+
+      {syncProblem && pending > 0 && (
+        <p className="font-body text-xs text-amber-300" role="alert">
+          {syncProblem === "session" ? (
+            <>
+              Accesso scaduto: gli ingressi restano sul telefono.{" "}
+              <a
+                className="underline"
+                href={`${basePath}/admin/login?callbackUrl=${encodeURIComponent(
+                  `${basePath}/admin/events/${eventId}/scan`,
+                )}`}
+              >
+                Accedi di nuovo
+              </a>{" "}
+              per salvarli.
+            </>
+          ) : (
+            "Ingressi non ancora inviati: riprovo da solo. Tieni aperta questa pagina."
+          )}
         </p>
       )}
 

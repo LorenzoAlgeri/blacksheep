@@ -5,7 +5,7 @@ project: "ClaudeCodeDevKitTools__projects__blacksheep"
 kind: app
 status: active
 stack: [nextjs, react, typescript, supabase, resend, tailwind, vercel, turborepo, remotion]
-docs_count: 52
+docs_count: 54
 tags: [project-index, blacksheep]
 aliases: ["BLACK SHEEP Index", "blacksheep Index"]
 created: 2026-10-07
@@ -69,6 +69,7 @@ generator: obsidian-docs-map v1
 | [Piano website](docs/plans/2026-04-09-website-plan.md)                                      | 15 task per `apps/website`: file map, componenti per sezione, animazioni, polish responsive, audit performance                                                                                                                                                            | 2026-04-09 |
 | [Piano segmentazione e tag](docs/plans/2026-04-26-segmentation-and-tagging.md)              | 3 fasi: tag M:N sugli iscritti, search bar, filtri audience all'invio; decisioni D1-D7 da confermare. La roadmap lo indica ancora da eseguire                                                                                                                             | 2026-05-01 |
 | [Piano event features](docs/superpowers/plans/2026-05-09-event-features-plan.md)            | 16 task: migrazioni, endpoint register-and-subscribe, hook, dialog, scadenza iscrizioni, presenze admin, export Excel                                                                                                                                                     | 2026-05-09 |
+| [Piano link per la porta](docs/superpowers/plans/2026-12-29-link-porta-plan.md)             | Passi del link firmato per chi sta alla porta: tutti fatti tranne la pubblicazione e la prova con un telefono vero.                                                                                                                                                       |
 | [Piano fix urgenti scan e iscrizioni](docs/plans/2026-10-05-fix-urgenti-scan-iscrizioni.md) | Piano TDD in 6 task: doppio scan QR, form senza esito dopo gender, cron fermo a 1000 righe, header camera. Intestazione "SOLO PIANO" non aggiornata                                                                                                                       | 2026-10-06 |
 | [POLISH-CHECKLIST radice](POLISH-CHECKLIST.md)                                              | 9 voci di polish pre-merge su `feat/blacksheep-list` (UX, `!important`, timeout EventsListGate, seed-local.sql, falsi positivi eslint); nessuna spuntata                                                                                                                  | 2026-05-04 |
 | [POLISH-CHECKLIST newsletter](apps/newsletter/POLISH-CHECKLIST.md)                          | 3 gap admin pre-deploy: rate limiting in-memory da migrare a Redis/Upstash, avviso scadenza sessione JWT, tabella `admin_audit_log`; nessuna spuntata                                                                                                                     | 2026-05-04 |
@@ -91,6 +92,7 @@ generator: obsidian-docs-map v1
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | [Database schema](docs/db-schema.md)                                              | Schema Supabase di `subscribers` e `scheduled_newsletters` (colonne, indici, trigger, CHECK) e 2 migrazioni di aprile; fermo al 2026-04-05    | 2026-04-05 |
 | [Spec event features](docs/superpowers/specs/2026-05-09-event-features-design.md) | Tabella `pending_event_intents` con auto-iscrizione, deadline iscrizioni, presenze admin con export Excel; note di sicurezza. Status Approved | 2026-05-09 |
+| [Spec link per la porta](docs/superpowers/specs/2026-12-29-link-porta-design.md)  | Link per serata che apre solo lo scanner, senza password: regole, scadenza a 12 ore dalla fine, limiti, prova del 29/12.                      |
 | [FLUSSI-UTENTE](spots/FLUSSI-UTENTE.md)                                           | Flusso A (iscrizione) e B (entra in lista, casi 3a-3e) verificati nel codice il 2026-10-06, con testi reali e riferimenti file:riga           | 2026-10-06 |
 | [Brief v3 tutorial](spots/BRIEF-V3.md)                                            | Spec del tutorial 45 s (24 battute, 1350 frame, 128 BPM, 30 fps) con cutdown 30 s e story 7,5 s; v3.2                                         | 2026-10-06 |
 | [Brief v4 due spot](spots/BRIEF-V4-DUE-SPOT.md)                                   | Spec di due spot da 30 s (16 battute): iscrizione newsletter e entra in lista, riuso scene, piano                                             | 2026-10-06 |
