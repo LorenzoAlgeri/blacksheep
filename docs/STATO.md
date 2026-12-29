@@ -1,6 +1,6 @@
 # Stato di BLACK SHEEP
 
-Aggiornato al 2026-12-28 per produzione, email, cron e accesso alla porta (il resto è fermo al 2026-11-26). Fonti: `docs/ROADMAP.md` (2026-10-06), `docs/DEPLOY-PENDING.md` (2026-10-06), `CLAUDE.md`, `_INDEX.md`, `package.json` (radice, newsletter, website, spots), `apps/newsletter/vercel.json`, `scripts/deploy-prod.ps1`, `.claude/launch.json`, `.claude/hooks/roadmap-reminder.sh`, `.github/workflows/ci.yml`, elenco delle migrazioni, e i comandi `git log`, `git status`, `git branch`, `git worktree list`, `git remote -v`. Nessun `.env` è stato aperto.
+Aggiornato al 2026-12-29 per produzione, email, cron, GitHub, sito e accesso alla porta (il resto è fermo al 2026-11-26). Fonti: `docs/ROADMAP.md` (2026-10-06), `docs/DEPLOY-PENDING.md` (2026-10-06), `CLAUDE.md`, `_INDEX.md`, `package.json` (radice, newsletter, website, spots), `apps/newsletter/vercel.json`, `scripts/deploy-prod.ps1`, `.claude/launch.json`, `.claude/hooks/roadmap-reminder.sh`, `.github/workflows/ci.yml`, elenco delle migrazioni, e i comandi `git log`, `git status`, `git branch`, `git worktree list`, `git remote -v`. Nessun `.env` è stato aperto.
 
 ## In una frase
 
@@ -12,7 +12,7 @@ Monorepo del brand BLACK SHEEP (club night hip-hop e R&B del lunedì a Milano): 
 - [Certo] Iscrizione con doppio opt-in, telefono e handle Instagram opzionali, invio newsletter a tutti i confermati (il tetto di 1000 righe di Supabase è risolto con `fetchAllRows`), solleciti di conferma, scadenza dei pending dopo 14 giorni.
 - [Certo] Lista eventi con registrazione, pass PDF con QR firmato HMAC, scanner nell'admin che decide offline, anti-passback, scrittura su `event_attendance`. Fase 0 e quasi tutta la Fase 1 della roadmap sono spuntate.
 - [Certo] Admin protetto da NextAuth v5 (un solo admin, dichiarato in roadmap), export CSV e XLSX, notifiche push (tabella `push_subscriptions`).
-- [Probabile] Il sito `apps/website` esiste con test e e2e. Lo stato in produzione non è documentato: la roadmap parla solo della newsletter. Vedi "Cosa è aperto".
+- [Certo] Il sito `apps/website` è online su `www.blacksheep-community.com`, deploy del 2026-04-13 dal commit `8aaa577` di `master`. La pagina `/newsletter` di quel dominio risponde 404; la correzione è nel ramo di lavoro, non ancora online.
 - [Certo] `spots/` contiene un progetto Remotion con tutorial 3D da 45, 30 e 7 secondi e due spot da 30 secondi; la cronologia è in `spots/PROGRESS-V2.md`.
 
 ## Verifica del 2026-12-28 (sola lettura, ore 23:25)
@@ -42,7 +42,7 @@ Dalla roadmap del 2026-10-06 (checkbox non spuntate):
 - Sicurezza: 9 Medium e 9 Low/Info del security audit del 2026-05-05 senza conferma di chiusura; `npm audit` segnalava 13 problemi, 2 critici (next-auth / @auth/core), messi in Parcheggio.
 - Stato del repo (letto il 2026-11-26): ramo `feat/blacksheep-list`, ultimo commit `f6b33b4` del 2026-10-06. Non tracciati o modificati: `spots/` (non tracciata per scelta dichiarata in `spots/PLAN-V2.md`), `_INDEX.md`, `_INDEX.base`, e modifiche a `.claude/launch.json`, `.gitignore`, `CLAUDE.md`, `PROMPT-BLACKSHEEP-REDESIGN.md`, `docs/ROADMAP.md`. Il contenuto di queste modifiche non è stato esaminato.
 - `.github/workflows/ci.yml` usa Node 20 mentre `package.json` dichiara `engines.node: 24.x`. [Probabile] CI e produzione non sono allineate.
-- Il sito `apps/website` ha dei branch dedicati (`website/cinematic-overhaul`); non si ricava dai documenti se sia pubblicato e dove. Non determinabile.
+- Iscritti al 2026-12-29 [Certo]: 4753 righe, cioè 3987 confermati, 452 scaduti, 121 disiscritti, 107 bloccati, 86 in attesa. Nessun automatismo cancella iscritti: cambia solo lo stato.
 
 ## Prossimo passo
 
