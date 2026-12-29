@@ -1,7 +1,7 @@
 # BLACK SHEEP — Roadmap operativa
 
 > **Fonte unica di verità.** Se una cosa non è qui, non esiste. Se è fatta, si spunta qui.
-> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Prossimo: deploy della PR #20, prova con un Gmail e un iCloud nuovi, poi accesso alla porta).
+> Aggiornato per l'ultima volta: 2026-12-28 (diagnosi delle email mancanti sui dati di produzione; corretti nel codice, da mettere online: pass a chi entra dal bottone della newsletter, richieste di lista perse di chi non ha ancora confermato, newsletter scambiata per lista; cron confermati; prima, 2026-10-06: fix urgenti dalla diagnosi del 05/10: doppio scan, form, cron, header, email; Parcheggio: format Instagram scartati dal lavoro sugli spot in `spots/`. Aggiornato il 2026-12-29: PR #20 online e provata con Gmail. Prossimo: ramo principale su GitHub, poi accesso alla porta).
 >
 > **Per Claude (ogni sessione):** leggi questo file prima di proporre lavoro. Quando chiudi un
 > task, spunta la casella nello stesso commit del codice e aggiorna la data qui sopra.
@@ -157,7 +157,7 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
       email, e la pagina prometteva un promemoria che nessun codice invia. Ora parte l'email col
       pass e il pass si scarica subito dalla pagina (nell'URL c'e' il token firmato del pass, non
       quello di disiscrizione). Invio in un solo punto: `src/lib/event-pass-email.ts`.
-      **Da fare: deploy.** Diagnosi sulle richieste reali: `docs/deploy/diagnosi-email-mancanti.sql`.
+      Online dal 2026-12-29. Diagnosi sulle richieste reali: `docs/deploy/diagnosi-email-mancanti.sql`.
 - [x] **"Gia' registrato" rimanda il pass** all'indirizzo registrato (2026-12-28), al massimo una
       volta ogni 10 minuti; il pass non torna mai nella risposta del form.
 - [x] **Chi era `pending` e ricompilava il form non riceveva niente** (2026-12-28): la riga viene
@@ -167,12 +167,12 @@ Tappa 1 realistica: 30–50 clienti = 50–120k €/anno. Non un milione.
 - [x] **La richiesta di lista di chi non ha ancora confermato andava persa** (2026-12-28, trovata con
       i dati della serata). `/api/events/register` rispondeva "conferma prima" senza scrivere nulla in
       `pending_event_intents`, quindi dopo la conferma la persona restava fuori lista. Ora la
-      richiesta viene salvata prima di tutto il resto e `/api/confirm` la completa. **Da fare: deploy.**
+      richiesta viene salvata prima di tutto il resto e `/api/confirm` la completa. Online dal 2026-12-29.
 - [x] **Chi si iscriveva solo alla newsletter credeva di essere in lista** (2026-12-28): l'email di
       conferma diceva "Manca solo un click per entrare nella lista" a tutti. Ora nomina la serata solo
       se c'e' una richiesta in attesa; altrimenti dice che la lista e' un passo a parte, e la pagina
       dopo la conferma offre la serata aperta con un click (`src/lib/events/fetchJoinableEvents.ts`,
-      esclude liste chiuse o piene). **Da fare: deploy.**
+      esclude liste chiuse o piene). Online dal 2026-12-29.
 - [ ] **Conferma consegnata ma mai cliccata**: e' il gruppo piu' numeroso (42 iscritti su 147 ancora in attesa,
       4 delle 9 richieste di assistenza del 23-28/12). Resend le segna "delivered", quindi non e' un
       problema di invio. Prima di toccare il codice: iscriversi con un Gmail e un iCloud nuovi e
@@ -280,9 +280,15 @@ Le correzioni sono i punti con data 2026-12-28 piu' sopra, nella stessa parte de
 commit `2275e32` e `d91b441`). Le richieste di lista perse per questa serata sono [Probabile] almeno
 17: persone che hanno usato "Reinvia email", che esiste solo in quel percorso.
 
-- [ ] **Deploy della PR #20**, poi prova dal vivo con un Gmail e un iCloud nuovi: newsletter, "Entra
-      in lista" senza confermare, conferma. Risultato atteso: in lista e pass ricevuto. Annotare in
-      quale cartella arriva ogni email. Serve una serata futura pubblicata: al 2026-12-28 non ce n'e'.
+- [x] **Deploy della PR #20 il 2026-12-29** (`dpl_HCuYerjpKMQfWW2DQ4Ts178B2kSH`, commit `91c8b75`):
+      verificato che il codice online e' identico al commit e che le pagine pubbliche rispondono.
+- [x] **Prova dal vivo della PR #20** sulla serata del 4 gennaio: newsletter, "Entra in lista" senza
+      confermare, conferma. **Gmail riuscita il 2026-12-29**: richiesta salvata prima della conferma,
+      in lista nello stesso secondo della conferma, pass "delivered"; email di conferma in Posta in
+      arrivo (casella che riceveva gia' le nostre email, quindi la cartella dice poco sui nuovi).
+      iCloud non provato: Lorenzo non ha un indirizzo, puo' farlo uno dei soci.
+- [ ] **Bottone del genere poco leggibile** (`SubscribeForm.tsx`): la scelta selezionata si distingue
+      appena dall'altra, e col mouse sopra appare piu' spenta. Il dato si salva correttamente.
 - [x] **`spots/` esclusa dal deploy** (2026-12-29): `/spots` in `.vercelignore`. Pesa circa 800 MB e nel
       deploy del 2026-10-06 era salita.
 
