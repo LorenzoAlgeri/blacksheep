@@ -8,7 +8,7 @@ export default function RootError({
   reset: () => void;
 }) {
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center bg-black px-6 text-center">
+    <div className="relative z-10 min-h-dvh flex flex-col items-center justify-center bg-black px-6 text-center">
       <h1 className="font-[family-name:var(--font-brand)] text-4xl tracking-wider text-bs-cream">
         ERRORE
       </h1>
@@ -16,9 +16,7 @@ export default function RootError({
         Qualcosa non ha funzionato. Riprova tra qualche istante.
       </p>
       {error.digest && (
-        <p className="font-body text-[10px] text-bs-cream/20 mt-2 font-mono">
-          {error.digest}
-        </p>
+        <p className="font-body text-[10px] text-bs-cream/20 mt-2 font-mono">{error.digest}</p>
       )}
       <button
         onClick={reset}

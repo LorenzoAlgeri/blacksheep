@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 min-h-dvh">
+    <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 min-h-dvh">
       <div className="text-center space-y-6">
         <p className="font-[family-name:var(--font-brand)] text-[10px] tracking-[0.45em] text-bs-cream/30 uppercase">
           Every Monday

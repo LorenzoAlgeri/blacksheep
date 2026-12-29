@@ -80,7 +80,7 @@ function UnsubscribeContent() {
 
 export default function UnsubscribePage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+    <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
       <Image
         src="/bs-logo.svg"
         alt="BLACK SHEEP"
